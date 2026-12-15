@@ -15,6 +15,7 @@ mutable struct DWReformulation{X,M<:AbstractVariableMapping{X}} <: AbstractDecom
     subproblems::Dict{PricingSubproblemId,SubproblemData}
     pure_master_vars::Vector{PureMasterVariableData}
     mapping::M
+    pure_master_mapping::Dict{X,_VI}
     coupling_cstrs::Vector{Tuple{TaggedCI,Float64}}
     minimize::Bool
     master_model::Any
@@ -43,6 +44,10 @@ mapped_subproblem_var(d::DWReformulation, orig_var) =
     _mapped_subproblem_var(d.mapping, orig_var)
 _mapped_subproblem_var(m::OneToOneMapping, orig_var) =
     get(m.forward, orig_var, nothing)
+
+# orig_var → pure master variable or nothing
+mapped_pure_master_var(d::DWReformulation, orig_var) =
+    get(d.pure_master_mapping, orig_var, nothing)
 
 original_variables(d::DWReformulation) = d.mapping.all_orig_vars
 

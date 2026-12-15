@@ -40,6 +40,23 @@ Cheap to construct, copy, and compare.
   1 = table, 2 = BaPCod-style verbose). Default: 0.
 - `dot_file::Union{Nothing,String}`: Path for Graphviz `.dot` tree output
   (default: `nothing` — no dot file written).
+- `initial_solution`: Solution known before the search, used as the first
+  incumbent (default: `nothing`); see below.
+- `primal_heuristic`: Function called at each node that is about to be
+  branched, with the master LP solution as a `Dict` from original variables
+  to values. It returns a solution, or `nothing` (default: `nothing`, no
+  heuristic).
+
+# External solutions
+A solution, initial or returned by `primal_heuristic`, is either:
+- a `Dict` from original variables to values, those of the master included; a
+  missing variable is 0;
+- a vector of such `Dict`s that add up to the solution, where each one holds
+  at most one copy of every subproblem. This is the form to use with
+  [`identical`](@ref) copies, e.g. one `Dict` per route.
+
+Vertigo computes the objective itself, and throws an `ArgumentError` if the
+solution violates a constraint of the master or of a subproblem.
 """
 struct BranchCutPriceConfig
     colgen::ColGen.ColGenConfig
@@ -56,6 +73,8 @@ struct BranchCutPriceConfig
     branching_strategy::AbstractBranchingStrategy
     log_level::Int
     dot_file::Union{Nothing,String}
+    initial_solution::Any
+    primal_heuristic::Union{Nothing,Function}
     function BranchCutPriceConfig(;
         colgen::ColGen.ColGenConfig = ColGen.ColGenConfig(),
         cg_log_level::Int = 0,
@@ -71,11 +90,13 @@ struct BranchCutPriceConfig
         branching_strategy::AbstractBranchingStrategy =
             MostFractionalBranching(),
         log_level::Int = 0,
-        dot_file::Union{Nothing,String} = nothing
+        dot_file::Union{Nothing,String} = nothing,
+        initial_solution = nothing,
+        primal_heuristic::Union{Nothing,Function} = nothing
     )
         new(colgen, cg_log_level, strategy, node_limit, tol,
             rmp_time_limit, rmp_heuristic, time_limit, separator, max_cut_rounds,
             min_gap_improvement, branching_strategy,
-            log_level, dot_file)
+            log_level, dot_file, initial_solution, primal_heuristic)
     end
 end

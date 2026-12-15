@@ -196,6 +196,11 @@ function TreeSearch.evaluate!(
     space.open_node_bounds[node.id] = node.dual_bound
     _recompute_global_dual_bound!(space)
 
+    # Before the restricted master heuristic, which can combine its columns.
+    if !isnothing(space.primal_heuristic) && !_time_is_up(space)
+        _run_primal_heuristic!(space, cg_output)
+    end
+
     # Restricted master IP heuristic
     if space.rmp_heuristic && !_time_is_up(space)
         rmp_sol = solve_restricted_master_ip!(space, cg_output)
