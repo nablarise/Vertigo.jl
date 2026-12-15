@@ -18,7 +18,9 @@ variables).
 - `non_zero_integral`: integer variables (columns or pure master)
   with nonzero multiplicity.
 - `non_zero_continuous`: continuous pure master variables with
-  nonzero value.
+  nonzero value, and columns with a fractional value. The columns of
+  a subproblem then average to one of its solutions, with every
+  integer variable integral.
 """
 struct MasterIpPrimalSol
     obj_value::Float64
