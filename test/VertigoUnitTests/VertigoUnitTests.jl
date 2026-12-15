@@ -203,6 +203,7 @@ include("branching/test_branching_logger.jl")
 # BranchCutPrice
 include("branchcutprice/test_branch_and_price.jl")
 include("branchcutprice/test_rmp_heuristic.jl")
+include("branchcutprice/test_cut_separation.jl")
 
 # DML
 include("dml/test_dml.jl")
@@ -238,6 +239,7 @@ function run()
     test_branching_logger()
     test_branch_and_price()
     test_rmp_heuristic()
+    test_cut_separation()
     test_stabilization()
     test_setup_reformulation()
     test_insert_columns()
