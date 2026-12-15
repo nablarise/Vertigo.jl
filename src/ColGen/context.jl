@@ -94,6 +94,32 @@ struct ActiveRobustCut{X}
 end
 
 # ────────────────────────────────────────────────────────────────────────────────────────
+# SUBGRADIENT STATE
+# ────────────────────────────────────────────────────────────────────────────────────────
+
+"""
+    SubgradientState
+
+Dual values of the subgradient phase and what its next step depends on.
+
+`best_value` is multiplied by the sense of the problem, so that the method
+always maximizes.
+"""
+Base.@kwdef mutable struct SubgradientState
+    active::Bool = false
+    rhs::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
+    duals::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
+    best_duals::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
+    direction::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
+    # Best solution of each subproblem: its reduced cost and row coefficients.
+    choices::Dict{PricingSubproblemId,Tuple{Float64,Dict{TaggedCI,Float64}}} =
+        Dict{PricingSubproblemId,Tuple{Float64,Dict{TaggedCI,Float64}}}()
+    best_value::Float64 = -Inf
+    gap::Float64 = 0.0       # guessed distance to the optimum, relative
+    stall::Int = 0
+end
+
+# ────────────────────────────────────────────────────────────────────────────────────────
 # COLGEN WORKSPACE
 # ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -123,6 +149,8 @@ mutable struct ColGenWorkspace{D<:AbstractDecomposition}
     smoothing_alpha::Float64
     max_cg_iterations::Int
     max_misprice_iterations::Int
+    subgradient_iterations::Int
+    subgradient::SubgradientState
     time_limit::Float64     # seconds allowed to one run
     run_start::Float64      # `time()` at the start of the current run
     deadline::Float64       # absolute `time()` that no run may pass
@@ -163,6 +191,7 @@ function ColGenWorkspace(
         ActiveBranchingConstraint[], ActiveRobustCut[],
         config.smoothing_alpha, config.max_cg_iterations,
         config.max_misprice_iterations,
+        config.subgradient_iterations, SubgradientState(),
         config.time_limit, time(), Inf
     )
 end
@@ -254,8 +283,15 @@ end
 # PHASE / STAGE TYPES
 # ────────────────────────────────────────────────────────────────────────────────────────
 
-struct ColGenPhaseIterator end
+struct ColGenPhaseIterator
+    subgradient_iterations::Int
+end
 struct ColGenStageIterator end
+
+# Dual values from a subgradient method, without solving the master LP
+struct SubgradientPhase
+    max_iterations::Int
+end
 
 struct Phase0
     artificial_var_cost::Float64
@@ -266,15 +302,27 @@ end
 struct Phase1 end   # Minimise sum of artificial variables (feasibility)
 struct Phase2 end   # Optimise original objective, no artificial variables
 
-const CGPhase = Union{Phase0,Phase1,Phase2}
+const MasterLpPhase = Union{Phase0,Phase1,Phase2}   # the phases that solve the master LP
+const CGPhase = Union{SubgradientPhase,MasterLpPhase}
 
 struct ExactStage end
 struct NoStabilization end
 
 @enum ColGenStatus optimal master_infeasible subproblem_infeasible iteration_limit ip_pruned time_limit
 
-new_phase_iterator(::ColGenWorkspace) = ColGenPhaseIterator()
-initial_phase(::ColGenPhaseIterator) = Phase0()
+# Only the first run uses the subgradient: the next ones (cut rounds, nodes,
+# probes) start from the columns and the basis of the master LP.
+function new_phase_iterator(ws::ColGenWorkspace)
+    is_first_run = isempty(ws.subgradient.best_duals)
+    return ColGenPhaseIterator(is_first_run ? ws.subgradient_iterations : 0)
+end
+
+function initial_phase(it::ColGenPhaseIterator)
+    if it.subgradient_iterations > 0
+        return SubgradientPhase(it.subgradient_iterations)
+    end
+    return Phase0()
+end
 new_stage_iterator(::ColGenWorkspace) = ColGenStageIterator()
 initial_stage(::ColGenStageIterator) = ExactStage()
 
@@ -701,7 +749,7 @@ end
 
 function after_colgen_iteration(
     ::ColGenWorkspace,
-    ::CGPhase,
+    ::MasterLpPhase,
     ::ExactStage,
     colgen_iterations::Int64,
     ::NoStabilization,

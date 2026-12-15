@@ -64,6 +64,13 @@ function setup_stabilization!(ws::ColGenWorkspace, _master)
     return NoStabilization()
 end
 
+# The subgradient chooses its own duals: smoothing starts with the master LP.
+update_stabilization_after_master_optim!(
+    ::WentgesSmoothing, ::SubgradientPhase, ::MasterDualSolution
+) = false
+
+get_stab_dual_sol(::WentgesSmoothing, ::SubgradientPhase, dual_sol::MasterDualSolution) = dual_sol
+
 # ── After master optimization ────────────────────────────────────────────────
 
 function update_stabilization_after_master_optim!(
@@ -138,6 +145,7 @@ function update_stabilization_after_pricing_optim!(
     pseudo_db,
     sep_mast_dual_sol
 )
+    ws.subgradient.active && return nothing
     stab.last_generated_columns = generated_columns
     stab.last_sep_dual_sol = sep_mast_dual_sol
 
@@ -162,6 +170,7 @@ function check_misprice(
     generated_columns::GeneratedColumns,
     mast_dual_sol::MasterDualSolution
 )
+    stab.ws.subgradient.active && return false
     stab.cur_smooth_dual_sol_coeff <= 0.0 && return false
 
     ws = stab.ws
@@ -277,7 +286,7 @@ end
 
 function after_colgen_iteration(
     ::ColGenWorkspace,
-    ::CGPhase,
+    ::MasterLpPhase,
     ::ExactStage,
     ::Int64,
     ::WentgesSmoothing,

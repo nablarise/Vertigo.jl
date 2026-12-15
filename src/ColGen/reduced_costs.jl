@@ -111,7 +111,7 @@ function _compute_sp_reduced_costs(
 end
 
 function compute_reduced_costs!(
-    ws::ColGenWorkspace, ::Union{Phase0,Phase2},
+    ws::ColGenWorkspace, ::Union{SubgradientPhase,Phase0,Phase2},
     mast_dual_sol::MasterDualSolution
 )
     sorted_duals = _build_sorted_duals(mast_dual_sol)

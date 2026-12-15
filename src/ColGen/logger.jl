@@ -113,6 +113,10 @@ function after_colgen_iteration(
     colgen_iterations, stab, out,
     incumbent_dual_bound, _ip_primal_sol
 )
+    after_colgen_iteration(
+        lws.inner, phase, _stage, colgen_iterations, stab, out,
+        incumbent_dual_bound, _ip_primal_sol
+    )
     lws.log_level == 0 && return
 
     mst = lws.master_time
@@ -126,7 +130,8 @@ function after_colgen_iteration(
         return
     end
 
-    prefix = phase isa Phase0 ? "  " :
+    prefix = phase isa SubgradientPhase ? "~ " :
+             phase isa Phase0 ? "  " :
              phase isa Phase1 ? "# " : "##"
 
     et = time() - lws.cg_start_time

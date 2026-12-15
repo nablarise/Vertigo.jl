@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 """
+    _objective_cost(::SubgradientPhase, col_cost) -> Float64
     _objective_cost(::Phase0, col_cost) -> Float64
     _objective_cost(::Phase1, col_cost) -> Float64
     _objective_cost(::Phase2, col_cost) -> Float64
@@ -10,29 +11,16 @@
 Objective coefficient for a new column variable in the master.
 Phase 1 uses zero (only artificial variables carry cost).
 """
-_objective_cost(::Union{Phase0,Phase2}, col_cost::Float64) = col_cost
+_objective_cost(::Union{SubgradientPhase,Phase0,Phase2}, col_cost::Float64) = col_cost
 _objective_cost(::Phase1, ::Float64) = 0.0
 
 """
-    _insert_column!(ws, phase, pricing_sol) → Union{MOI.VariableIndex, Nothing}
+    _column_row_coefficients(ws, sp_id, sol) -> Dict{TaggedCI,Float64}
 
-Insert a single column into the master. Returns the new column variable
-index, or `nothing` if the column was already in the pool.
+Coefficients of a column in the master rows, convexity rows excluded.
 """
-function _insert_column!(
-    ws::ColGenWorkspace, phase::CGPhase,
-    pricing_sol::PricingPrimalSolution
-)
+function _column_row_coefficients(ws::ColGenWorkspace, sp_id, sol)
     decomp = ws.decomp
-    model = master_model(decomp)
-
-    sp_id = pricing_sol.sp_id
-    sol = pricing_sol.solution
-
-    has_column(ws.pool, sp_id, sol) && return nothing
-
-    col_cost = compute_column_original_cost(decomp, sp_id, sol)
-
     coupling_coeffs = compute_column_coupling_coefficients(
         decomp, sp_id, sol
     )
@@ -66,6 +54,31 @@ function _insert_column!(
             all_coeffs[cut.constraint_index] = coeff
         end
     end
+
+    return all_coeffs
+end
+
+"""
+    _insert_column!(ws, phase, pricing_sol) → Union{MOI.VariableIndex, Nothing}
+
+Insert a single column into the master. Returns the new column variable
+index, or `nothing` if the column was already in the pool.
+"""
+function _insert_column!(
+    ws::ColGenWorkspace, phase::CGPhase,
+    pricing_sol::PricingPrimalSolution
+)
+    decomp = ws.decomp
+    model = master_model(decomp)
+
+    sp_id = pricing_sol.sp_id
+    sol = pricing_sol.solution
+
+    has_column(ws.pool, sp_id, sol) && return nothing
+
+    col_cost = compute_column_original_cost(decomp, sp_id, sol)
+
+    all_coeffs = _column_row_coefficients(ws, sp_id, sol)
 
     # A setup variable already gave the column its value in the convexity rows,
     # through its coupling coefficients.
