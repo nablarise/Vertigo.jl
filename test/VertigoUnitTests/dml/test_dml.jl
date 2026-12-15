@@ -187,6 +187,27 @@ function test_dml_solver_parameters()
         @test silent(sp_model(decomp, sp_map[2]))
         @test silent(master_model(decomp))
     end
+
+    @testset "[dml] models keep the solver parameters of the original model" begin
+        # One parameter comes with the optimizer, the other is set on the model.
+        # The HiGHS defaults are 0 threads and a relative gap of 1e-4.
+        threads(m) = MOI.get(m, MOI.NumberOfThreads())
+        gap(m) = MOI.get(m, MOI.RawOptimizerAttribute("mip_rel_gap"))
+        model = _build_gap_jump_model()
+        set_optimizer(
+            model, optimizer_with_attributes(HiGHS.Optimizer, "threads" => 1)
+        )
+        set_attribute(model, "mip_rel_gap", 0.01)
+        decomp, _ = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            assign[_] => master()
+            knapsack[k] => subproblem(k)
+        end
+        @test threads(master_model(decomp)) == 1
+        @test all(m -> threads(m) == 1, values(sp_models(decomp)))
+        @test gap(master_model(decomp)) ≈ 0.01 atol=1e-10
+        @test all(m -> isapprox(gap(m), 0.01; atol=1e-10), values(sp_models(decomp)))
+    end
 end
 
 function test_dml_containers_real_indices()
