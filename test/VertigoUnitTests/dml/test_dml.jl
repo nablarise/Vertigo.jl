@@ -429,7 +429,7 @@ function test_dml_subproblem_variable_integrality()
             cover => master()
         end
         is_int(var) = subproblem_variable_is_integer(
-            decomp, mapped_subproblem_var(decomp, var)...
+            decomp, Vertigo.Reformulation.mapped_subproblem_var(decomp, var)...
         )
         @test is_int(b)
         @test is_int(n)
