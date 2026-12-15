@@ -205,10 +205,11 @@ Solve the pricing subproblem `sp_id` with `MOI.optimize!` and return its
 bounds and its optimal solution as a column.
 
 A pricer returns raw subproblem values; the framework adds the fixed cost
-`fₖ` (by phase) and the convexity duals ν. The bounds and the column value
-are all the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`, and every solution
-found is returned, improving or not: the column generation loop decides
-from [`column_reduced_cost`](@ref).
+`fₖ` (by phase) and the convexity duals ν. The primal bound and the column
+value are the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`. The dual bound is the
+one the solver proved, which differs when it stops within its gap tolerance.
+Every solution found is returned, improving or not: the column generation loop
+decides from [`column_reduced_cost`](@ref).
 """
 function optimize_pricing_problem!(
     ws::ColGenWorkspace,
@@ -232,6 +233,7 @@ function optimize_pricing_problem!(
     end
 
     sp_obj = MOI.get(sp_model, MOI.ObjectiveValue())
+    sp_bound = MOI.get(sp_model, MOI.ObjectiveBound())
 
     # Extract solution — filter to SP decision variables
     sp_vars = Set(subproblem_variables(ws.decomp, sp_id))
@@ -246,5 +248,5 @@ function optimize_pricing_problem!(
 
     primal_sol = PricingPrimalSolution(sp_id, sol)
 
-    return PricingSolution(false, false, sp_obj, sp_obj, [primal_sol])
+    return PricingSolution(false, false, sp_obj, sp_bound, [primal_sol])
 end
