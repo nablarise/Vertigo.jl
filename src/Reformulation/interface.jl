@@ -18,6 +18,7 @@ function original_variables end
 # ── Subproblem queries ────────────────────────────────────────────────────────
 function subproblem_ids end
 function subproblem_variables end
+function subproblem_variable_is_integer end
 function subproblem_fixed_cost end
 function convexity_bounds end
 function has_setup_variable end

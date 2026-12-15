@@ -414,6 +414,29 @@ function test_dml_setup_variable()
     end
 end
 
+function test_dml_subproblem_variable_integrality()
+    @testset "[dml] the integrality of subproblem variables is kept" begin
+        model = Model()
+        @variable(model, b, Bin)
+        @variable(model, n >= 0, Int)
+        @variable(model, c >= 0)
+        @constraint(model, cover, b + n + c >= 1)
+        @objective(model, Min, b + n + c)
+        decomp, _ = @dantzig_wolfe model begin
+            b => subproblem(1)
+            n => subproblem(1)
+            c => subproblem(1)
+            cover => master()
+        end
+        is_int(var) = subproblem_variable_is_integer(
+            decomp, mapped_subproblem_var(decomp, var)...
+        )
+        @test is_int(b)
+        @test is_int(n)
+        @test !is_int(c)
+    end
+end
+
 function test_dml()
     test_dml_macro_basic_gap()
     test_dml_annotation_function()
@@ -425,4 +448,5 @@ function test_dml()
     test_dml_unassigned_constraints()
     test_dml_ranged_master_constraint()
     test_dml_setup_variable()
+    test_dml_subproblem_variable_integrality()
 end
