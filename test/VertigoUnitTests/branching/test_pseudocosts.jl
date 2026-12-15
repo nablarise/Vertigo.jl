@@ -146,7 +146,7 @@ function test_pseudocosts()
     end
 
     @testset "[MultiPhaseStrongBranching] selects variable with cg_output" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         decomp = build_gap_decomp(inst)
         rb = MultiPhaseStrongBranching(
             max_candidates=10,
@@ -177,7 +177,7 @@ function test_pseudocosts()
     end
 
     @testset "[MultiPhaseStrongBranching] lookahead stops early" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         decomp = build_gap_decomp(inst)
         # lookahead=1, all unreliable -> at most 2 probed
         rb = MultiPhaseStrongBranching(
@@ -208,7 +208,7 @@ function test_pseudocosts()
     end
 
     @testset "[MultiPhaseStrongBranching] e2e small GAP" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         rb = MultiPhaseStrongBranching(
             max_candidates=10,
             phases=[CGProbePhase(

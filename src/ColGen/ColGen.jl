@@ -7,6 +7,7 @@ module ColGen
 using JuMP
 using MathOptInterface
 const MOI = MathOptInterface
+import HiGHS
 using Printf
 
 using ..Reformulation
