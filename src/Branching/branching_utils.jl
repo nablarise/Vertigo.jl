@@ -5,7 +5,10 @@
 # Values of the integer original variables in the master LP solution. A
 # continuous variable is never a branching candidate: both children could be
 # split again without end.
-function _integer_original_values(ws, primal_values)
+function _integer_original_values(
+    ws,
+    primal_values::Dict{MOI.VariableIndex,Float64}
+)
     decomp = bp_decomp(ws)
     x_values = project_to_original(
         decomp, bp_pool(ws), v -> get(primal_values, v, 0.0)
