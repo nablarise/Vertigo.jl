@@ -268,65 +268,46 @@ function update_stabilization_after_iter!(
     return nothing
 end
 
-# Value of an oracle solution in the Lagrangian function at `dual_sol`:
-# fₖ + c̄z̄. The reduced cost the pricing reported is not it: it also subtracts
-# the convexity duals.
-function _oracle_value(ws::ColGenWorkspace, ::Union{Phase0,Phase2}, dual_sol, sp_id, sol)
-    sp_rc = _compute_sp_reduced_costs(ws, dual_sol, sp_id)
-    return compute_column_reduced_cost(ws.decomp, sp_id, sol, sp_rc, (0.0, 0.0))
-end
+# Right-hand sides of the dualized rows: coupling constraints, robust cuts,
+# branching constraints, and the convexity rows of the subproblems with a setup
+# variable. The other convexity rows stay in the Lagrangian subproblem.
+function _dualized_rhs(ws::ColGenWorkspace)
+    master = master_model(ws.decomp)
+    master_rows = _setup_convexity_ids(ws.decomp)
+    append!(master_rows, (cut.constraint_index for cut in ws.robust_cuts))
+    append!(master_rows, (bc.constraint_index for bc in ws.branching_constraints))
 
-# Phase 1 sets every column's cost to zero, its fixed cost included.
-function _oracle_value(ws::ColGenWorkspace, ::Phase1, dual_sol, sp_id, sol)
-    sp_rc = _compute_sp_reduced_costs(ws, dual_sol, sp_id; zero_cost=true)
-    return sum(sp_rc[sp_var] * val for (sp_var, val) in nonzero_entries(sol); init=0.0)
+    rhs = Dict{TaggedCI,Float64}(coupling_constraints(ws.decomp))
+    for row in master_rows
+        rhs[row] = with_typed_ci(
+            ci -> _rhs(MOI.get(master, MOI.ConstraintSet(), ci)), row
+        )
+    end
+    return rhs
 end
 
 # Subgradient of the Lagrangian function at `sep_dual_sol`, where the
-# subproblems returned `oracle_sols`, on the dualized rows: coupling
-# constraints, robust cuts and branching constraints.
+# subproblems returned `oracle_sols`, on the dualized rows:
 #     g_i = rhs_i - Σ_k m_k Σ_t A_{i,t}^k z_t^k - Σ_s φ_{i,s} ỹ_s
 #                                                     (Sadykov 2019, eq. 2.29)
 # m_k is the multiplicity the dual bound gives subproblem k, ỹ_s the bound it
-# gives pure master variable s. A column's coefficient in a cut or branching
-# row comes from its original variables, as in `_insert_column!`.
+# gives pure master variable s.
 function _lagrangian_subgradient(ws::ColGenWorkspace, phase, sep_dual_sol, oracle_sols)
     decomp = ws.decomp
-    master = master_model(decomp)
-    master_rhs(tagged) = with_typed_ci(
-        ci -> _rhs(MOI.get(master, MOI.ConstraintSet(), ci)), tagged
-    )
-
-    g = Dict{TaggedCI,Float64}()
-    for (cstr_id, rhs) in coupling_constraints(decomp)
-        g[cstr_id] = rhs
-    end
-    for cut in ws.robust_cuts
-        g[cut.constraint_index] = master_rhs(cut.constraint_index)
-    end
-    for bc in ws.branching_constraints
-        g[bc.constraint_index] = master_rhs(bc.constraint_index)
-    end
-
+    g = _dualized_rhs(ws)
     for (sp_id, sol) in oracle_sols
-        sp_value = _oracle_value(ws, phase, sep_dual_sol, sp_id, sol)
+        coefficients = _column_row_coefficients(ws, sp_id, sol)
+        # The reduced cost the pricing reported also subtracts the convexity
+        # duals, which the Lagrangian function does not.
+        sp_value = _objective_cost(
+            phase, compute_column_original_cost(decomp, sp_id, sol)
+        )
+        for (row, coefficient) in coefficients
+            sp_value -= coefficient * _dual_value(sep_dual_sol, row)
+        end
         mult = _lagrangian_multiplicity(decomp, sp_id, sp_value)
-        for (sp_var, val) in nonzero_entries(sol)
-            for entry in coupling_coefficients(decomp, sp_id, sp_var)
-                g[entry.constraint_id] -= mult * entry.coefficient * val
-            end
-            ov = mapped_original_var(decomp, sp_id, sp_var)
-            if ov !== nothing
-                for cut in ws.robust_cuts
-                    coeff = get(cut.coefficients, ov, 0.0)
-                    g[cut.constraint_index] -= mult * coeff * val
-                end
-                for bc in ws.branching_constraints
-                    if bc.orig_var == ov
-                        g[bc.constraint_index] -= mult * val
-                    end
-                end
-            end
+        for (row, coefficient) in coefficients
+            g[row] -= mult * coefficient
         end
     end
     _subtract_pure_master_activity!(g, ws, phase, sep_dual_sol)
@@ -337,22 +318,18 @@ end
 function _subtract_pure_master_activity!(g, ws::ColGenWorkspace, phase, sep_dual_sol)
     decomp = ws.decomp
     for y_var in pure_master_variables(decomp)
-        coeffs = pure_master_coupling_coefficients(decomp, y_var)
-        rc_y = _pure_master_cost(decomp, y_var, phase)
-        for entry in coeffs
+        entries = pure_master_coupling_coefficients(decomp, y_var)
+        rc_y = _objective_cost(phase, pure_master_cost(decomp, y_var))
+        for entry in entries
             rc_y -= entry.coefficient * _dual_value(sep_dual_sol, entry.constraint_id)
         end
         y = pure_master_lagrangian_value(decomp, y_var, rc_y)
-        for entry in coeffs
+        for entry in entries
             g[entry.constraint_id] -= entry.coefficient * y
         end
     end
     return g
 end
-
-_pure_master_cost(decomp, y_var, ::Union{Phase0,Phase2}) = pure_master_cost(decomp, y_var)
-# Phase 1 sets the cost of pure master variables to zero.
-_pure_master_cost(_decomp, _y_var, ::Phase1) = 0.0
 
 # ── Iteration logging dispatch ───────────────────────────────────────────────
 

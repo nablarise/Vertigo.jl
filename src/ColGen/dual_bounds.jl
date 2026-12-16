@@ -25,8 +25,8 @@ end
 
 # Multiplicity of a subproblem in the Lagrangian function, given the value
 # fₖ + c̄z̄ of its pricing solution: the convexity bound that value makes
-# binding. The convexity duals are not part of the value: they are not
-# dualized.
+# binding. The convexity duals are part of the value only when the subproblem
+# has a setup variable: the other convexity rows are not dualized.
 function _lagrangian_multiplicity(decomp, sp_id, sp_value)
     sense = is_minimization(decomp) ? 1 : -1
     conv_lb, conv_ub = convexity_bounds(decomp, sp_id)
