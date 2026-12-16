@@ -6,6 +6,7 @@ A Julia framework for branch-cut-and-price.
 
 - **Declarative Dantzig-Wolfe decomposition** via the `@dantzig_wolfe` macro: pattern-based assignment of variables and constraints to master/subproblems
 - **Column generation**
+- **Custom pricing**: solve a subproblem with your own algorithm (`set_pricer!`)
 - **Branch-and-price**
 - **Tree search** with multiple strategies
 - **Robust cut separation** with user-defined cut callbacks

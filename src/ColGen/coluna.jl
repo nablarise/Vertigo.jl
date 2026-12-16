@@ -230,6 +230,7 @@ function run_colgen_iteration!(context, phase, stage, ip_primal_sol, stab)
     generated_columns = set_of_columns(context)
 
     valid_db = nothing
+    unbounded_sps = nothing # subproblems whose last pricing proved no bound.
 
     misprice = true # because we need to run the pricing at least once.
     # This variable is updated at the end of the pricing loop.
@@ -324,6 +325,11 @@ function run_colgen_iteration!(context, phase, stage, ip_primal_sol, stab)
             sp_to_solve_it = pricing_strategy_iterate(pricing_strategy, state)
         end
 
+        unbounded_sps = [
+            sp_id for (sp_id, sp) in get_pricing_subprobs(context)
+            if haskey(sps_db, sp_id) && sps_db[sp_id] == compute_sp_init_db(context, sp)
+        ]
+
         # compute valid dual bound using the dual bounds returned by the user (cf pricing result).
         valid_db = compute_dual_bound(context, phase, sps_db, sep_mast_dual_sol)
     
@@ -347,6 +353,16 @@ function run_colgen_iteration!(context, phase, stage, ip_primal_sol, stab)
     # Insert columns into the master.
     # The implementation is responsible for checking if the column is "valid".
     nb_cols_inserted = insert_columns!(context, phase, generated_columns)
+
+    # Without a new column the phase stops as converged, which only a bound on every
+    # subproblem can prove.
+    if nb_cols_inserted == 0 && !isempty(unbounded_sps)
+        error(
+            "Column generation found no improving column, but the pricing of " *
+            "$(join(unbounded_sps, ", ")) returned no bound: it cannot tell whether it " *
+            "has converged."
+        )
+    end
 
     update_stabilization_after_iter!(stab, mast_dual_sol)
 
