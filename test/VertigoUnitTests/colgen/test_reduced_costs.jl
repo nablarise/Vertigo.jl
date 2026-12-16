@@ -56,23 +56,25 @@ function test_reduced_costs_cuts_and_branching()
     end
 end
 
-# A custom pricer stands in for the subproblem model. `MOI.modify` is all it
-# has to implement to receive the reduced costs.
+# A custom pricer stands in for the subproblem model. `MOI.set` is all it has to
+# implement to receive the reduced costs.
 struct _CostRecorder
     costs::Dict{MOI.VariableIndex,Float64}
 end
 
-function MOI.modify(
+function MOI.set(
     recorder::_CostRecorder,
     ::MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}},
-    change::MOI.ScalarCoefficientChange{Float64}
+    objective::MOI.ScalarAffineFunction{Float64}
 )
-    recorder.costs[change.variable] = change.new_coefficient
+    for term in objective.terms
+        recorder.costs[term.variable] = term.coefficient
+    end
     return nothing
 end
 
 function test_reduced_costs_update_custom_pricer()
-    @testset "[reduced_costs] a custom pricer receives them by MOI.modify" begin
+    @testset "[reduced_costs] a custom pricer receives them by MOI.set" begin
         inst = GAPInstance(1, 2, [10.0 20.0], [1.0 1.0], [2.0])
         ws = ColGenWorkspace(build_gap_decomp(inst), ColGenConfig())
         sp_id = PricingSubproblemId(1)
@@ -86,8 +88,30 @@ function test_reduced_costs_update_custom_pricer()
     end
 end
 
+function test_reduced_costs_update_jump_model()
+    @testset "[reduced_costs] they replace the objective of a JuMP model" begin
+        inst = GAPInstance(1, 2, [10.0 20.0], [1.0 1.0], [2.0])
+        ws = ColGenWorkspace(build_gap_decomp(inst), ColGenConfig())
+        sp_id = PricingSubproblemId(1)
+        model = sp_models(ws.decomp)[sp_id]
+        attribute = MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}()
+        MOI.modify(model, attribute, MOI.ScalarConstantChange(5.0))
+        reduced_costs = Dict(MOI.VariableIndex(1) => -1.5, MOI.VariableIndex(2) => 0.0)
+
+        update_reduced_costs!(ws, Phase0(), ReducedCosts(Dict(sp_id => reduced_costs)))
+
+        objective = MOI.get(model, attribute)
+        costs = Dict(t.variable.value => t.coefficient for t in objective.terms)
+        @test length(objective.terms) == 2
+        @test costs[1] ≈ -1.5 atol=1e-10
+        @test costs[2] ≈ 0.0 atol=1e-10
+        @test objective.constant ≈ 0.0 atol=1e-10
+    end
+end
+
 function test_reduced_costs()
     test_reduced_costs_merge()
     test_reduced_costs_cuts_and_branching()
     test_reduced_costs_update_custom_pricer()
+    test_reduced_costs_update_jump_model()
 end

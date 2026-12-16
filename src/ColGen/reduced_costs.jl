@@ -157,16 +157,23 @@ function compute_reduced_costs!(
     ))
 end
 
+"""
+    update_reduced_costs!(ws, phase, red_costs)
+
+Replace the objective of each pricing subproblem by `Σⱼ rc(zⱼ)·zⱼ`.
+
+A custom pricer receives its reduced costs through this single call, so it
+implements `MOI.set` for `MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}`.
+"""
 function update_reduced_costs!(ws::ColGenWorkspace, ::CGPhase, red_costs::ReducedCosts)
     for (sp_id, sp_rc) in red_costs.values
-        spm = sp_model(ws.decomp, sp_id)
-        for (var_index, rc_value) in sp_rc
-            MOI.modify(
-                spm,
-                MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
-                MOI.ScalarCoefficientChange(var_index, rc_value)
-            )
-        end
+        # One `MOI.modify` per variable would search the whole objective each time.
+        terms = [MOI.ScalarAffineTerm(rc_value, var) for (var, rc_value) in sp_rc]
+        MOI.set(
+            sp_model(ws.decomp, sp_id),
+            MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
+            MOI.ScalarAffineFunction(terms, 0.0)
+        )
     end
     return nothing
 end
