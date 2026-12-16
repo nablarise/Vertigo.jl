@@ -66,12 +66,14 @@ function _split_external_solution(decomp, solution)
 end
 
 # No pricing problem produced this solution: its pricing objective is 0.
-_external_sp_solution(sp_id, entries) = _SpSolution(sp_id, 0.0, entries)
+function _external_sp_solution(sp_id, entries::Vector{Tuple{MOI.VariableIndex,Float64}})
+    return _SpSolution(sp_id, 0.0, entries)
+end
 
 # A copy that the lower multiplicity requires and that the solution leaves at
 # zero is an empty column. With a setup variable, an empty column counts for
 # nothing in the convexity rows.
-function _add_empty_copies!(copies, decomp)
+function _add_empty_copies!(copies::Vector{_SpSolution}, decomp)
     for sp_id in subproblem_ids(decomp)
         if !has_setup_variable(decomp, sp_id)
             lower_multiplicity, _ = convexity_bounds(decomp, sp_id)
@@ -117,7 +119,9 @@ function _constraint_label(model, ci::MOI.ConstraintIndex{MOI.VariableIndex})
     return "the domain of variable $(MOI.get(model, MOI.VariableName(), var))"
 end
 
-function _check_pure_master_values(decomp, pure_master_values, tol)
+function _check_pure_master_values(
+    decomp, pure_master_values::Dict{MOI.VariableIndex,Float64}, tol
+)
     for pmv in pure_master_variables(decomp)
         value = pure_master_values[pmv.id]
         lb, ub = pure_master_bounds(decomp, pmv)
@@ -132,7 +136,10 @@ function _check_pure_master_values(decomp, pure_master_values, tol)
     return nothing
 end
 
-function _check_master_rows(decomp, copies, pure_master_values, tol)
+function _check_master_rows(
+    decomp, copies::Vector{_SpSolution},
+    pure_master_values::Dict{MOI.VariableIndex,Float64}, tol
+)
     activities = _master_row_activities(decomp, copies, pure_master_values)
     model = master_model(decomp)
     for (row, rhs) in coupling_constraints(decomp)
@@ -174,7 +181,10 @@ function _row_violation(kind, activity, rhs)
     return rhs - activity
 end
 
-function _master_row_activities(decomp, copies, pure_master_values)
+function _master_row_activities(
+    decomp, copies::Vector{_SpSolution},
+    pure_master_values::Dict{MOI.VariableIndex,Float64}
+)
     activities = Dict{TaggedCI,Float64}()
     function add!(row, value)
         activities[row] = get(activities, row, 0.0) + value
@@ -205,7 +215,10 @@ end
 
 # Insert the columns missing from the pool, and return the solution in terms
 # of master variables.
-function _insert_external_solution!(space, copies, pure_master_values)
+function _insert_external_solution!(
+    space::BranchCutPriceWorkspace, copies::Vector{_SpSolution},
+    pure_master_values::Dict{MOI.VariableIndex,Float64}
+)
     decomp = bp_decomp(space.ws)
     pool = bp_pool(space.ws)
     new_columns = ColGen.GeneratedColumns([
@@ -250,7 +263,9 @@ function _find_column(pool, sol)
 end
 
 # Call the primal heuristic of the user on the master LP solution of the node.
-function _run_primal_heuristic!(space::BranchCutPriceWorkspace, cg_output)
+function _run_primal_heuristic!(
+    space::BranchCutPriceWorkspace, cg_output::ColGen.ColGenOutput
+)
     values = ColGen.master_lp_primal_values(cg_output)
     x = project_to_original(
         bp_decomp(space.ws), bp_pool(space.ws), var -> get(values, var, 0.0)
