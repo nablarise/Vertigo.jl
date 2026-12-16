@@ -133,6 +133,45 @@ function test_find_fractional_integral_projection()
     end
 end
 
+# Issue #159: z1 is integer, z2 continuous. One column z1 = 1, z2 = 5
+# projects at λ to x(1,1) = λ and x(1,2) = 5λ.
+function _build_mixed_integer_context()
+    sp1 = PricingSubproblemId(1)
+    z1, z2 = MOI.VariableIndex.((1, 2))
+    builder = DWReformulationBuilder{Tuple{Int,Int}}(minimize=true)
+    add_subproblem!(builder, sp1, 0.0, 0.0, 1.0)
+    add_sp_variable!(builder, sp1, z1, 1.0, true)
+    add_sp_variable!(builder, sp1, z2, 1.0, false)
+    add_mapping!(builder, (1, 1), sp1, z1)
+    add_mapping!(builder, (1, 2), sp1, z2)
+    pool = ColumnPool()
+    col_var = MOI.VariableIndex(101)
+    sol = Vertigo.Reformulation._SpSolution(sp1, 6.0, [(z1, 1.0), (z2, 5.0)])
+    record_column!(pool, col_var, sp1, sol, 6.0)
+    ws = ColGenWorkspace(build(builder), pool,
+        Dict{TaggedCI,Tuple{MOI.VariableIndex,MOI.VariableIndex}}(),
+        Dict{TaggedCI,MOI.VariableIndex}(),
+        Dict{TaggedCI,MOI.VariableIndex}(),
+        ColGenConfig()
+    )
+    return ws, col_var
+end
+
+function test_continuous_variable_is_not_a_candidate()
+    # λ = 0.3: x(1,1) = 0.3 and x(1,2) = 1.5, the most fractional.
+    @testset "[find_fractional_variables] a continuous variable is skipped" begin
+        ws, col_var = _build_mixed_integer_context()
+        candidates = find_fractional_variables(ws, Dict(col_var => 0.3))
+        @test [c.orig_var for c in candidates] == [(1, 1)]
+    end
+    @testset "[most_fractional_original_variable] a continuous variable is skipped" begin
+        ws, col_var = _build_mixed_integer_context()
+        orig_var, value = most_fractional_original_variable(ws, Dict(col_var => 0.3))
+        @test orig_var == (1, 1)
+        @test value ≈ 0.3 atol=1e-10
+    end
+end
+
 # ────────────────────────────────────────────────────────────────
 # Tests — select_candidates (pure, no context needed)
 # ────────────────────────────────────────────────────────────────
@@ -188,6 +227,7 @@ function test_branching_strategy()
     test_find_fractional_all_integral()
     test_find_fractional_with_known_values()
     test_find_fractional_integral_projection()
+    test_continuous_variable_is_not_a_candidate()
     test_select_candidates_most_fractional()
     test_select_candidates_least_fractional()
     test_select_candidates_truncation()

@@ -2,22 +2,28 @@
 # Author: Guillaume Marques <guillaume@nablarise.com>
 # SPDX-License-Identifier: MIT
 
-# Recompute the objective of a restricted master IP solution from the master
-# data and throw if the value the solver reported differs. Falling back to the
-# recomputed value would hide a solver that returns inconsistent results.
-# `var_values` maps master variables to their value; a missing variable is 0.
-function _check_rmp_ip_objective(decomp, pool, var_values, reported; rtol=1e-6)
+# Objective of a master solution, computed from the master data. `var_values`
+# maps master variables to their value; a missing variable is 0.
+function _master_objective(decomp, pool, var_values)
     # The master objective carries the constant of the original objective.
-    recomputed = MOI.get(
+    objective = MOI.get(
         master_model(decomp),
         MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}()
     ).constant
     for (col_var, rec) in columns(pool)
-        recomputed += column_original_cost(rec) * get(var_values, col_var, 0.0)
+        objective += column_original_cost(rec) * get(var_values, col_var, 0.0)
     end
     for pmv in pure_master_variables(decomp)
-        recomputed += pure_master_cost(decomp, pmv) * get(var_values, pmv.id, 0.0)
+        objective += pure_master_cost(decomp, pmv) * get(var_values, pmv.id, 0.0)
     end
+    return objective
+end
+
+# Recompute the objective of a restricted master IP solution from the master
+# data and throw if the value the solver reported differs. Falling back to the
+# recomputed value would hide a solver that returns inconsistent results.
+function _check_rmp_ip_objective(decomp, pool, var_values, reported; rtol=1e-6)
+    recomputed = _master_objective(decomp, pool, var_values)
     if !isapprox(reported, recomputed; rtol=rtol, atol=rtol)
         error(
             "Restricted master IP objective mismatch: solver reported " *

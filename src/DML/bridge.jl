@@ -195,7 +195,9 @@ function dantzig_wolfe_decomposition(
                 reform_var = var_mapping[orig_var]
                 moi_idx = JuMP.index(reform_var)
                 cost = get(orig_costs, orig_var, 0.0)
-                add_sp_variable!(builder, sp_id, moi_idx, cost)
+                is_int = JuMP.is_integer(reform_var) ||
+                    JuMP.is_binary(reform_var)
+                add_sp_variable!(builder, sp_id, moi_idx, cost, is_int)
                 add_mapping!(builder, orig_var, sp_id, moi_idx)
             end
         end
@@ -443,6 +445,7 @@ function _register_pure_master_data!(
             add_pure_master_variable!(
                 builder, moi_idx, cost, lb, ub, is_int
             )
+            add_pure_master_mapping!(builder, orig_var, moi_idx)
 
             # Find coupling constraints involving this variable
             for (constr_name, constr_indexes) in master_constrs
