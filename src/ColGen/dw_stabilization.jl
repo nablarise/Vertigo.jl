@@ -172,7 +172,9 @@ function check_misprice(
         sol = pricing_sol.solution
 
         # Compute RC at π^out (the original LP dual, not the smoothed one)
-        sp_rc_at_out = _compute_sp_reduced_costs(ws, mast_dual_sol, sp_id)
+        sp_rc_at_out = _compute_sp_reduced_costs(
+            ws, stab.last_phase, mast_dual_sol, sp_id
+        )
 
         # The reduced cost of a setup variable already holds ν.
         ν_lb, ν_ub = if has_setup_variable(decomp, sp_id)
