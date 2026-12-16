@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 using Vertigo.ColGen: get_master, _compute_sp_reduced_costs, _insert_column!,
-    setup_stabilization!, check_misprice, column_reduced_cost,
-    compute_dual_bound, _lagrangian_subgradient, PricingPrimalSolution, GeneratedColumns,
+    setup_stabilization!, update_stabilization_after_master_optim!,
+    check_misprice, column_reduced_cost, compute_dual_bound,
+    _lagrangian_subgradient, PricingPrimalSolution, GeneratedColumns,
     MasterDualSolution, DualMoiSolution, Phase1, Phase2
 using Vertigo.Reformulation: _SpSolution
 
@@ -151,6 +152,7 @@ function test_setup_variable_misprice()
     @testset "[setup_variable] check_misprice does not count ν twice" begin
         ws, sp_id, y, z, _, dual_sol = _setup_variable_instance(smoothing_alpha = 0.5)
         stab = setup_stabilization!(ws, nothing)
+        update_stabilization_after_master_optim!(stab, Phase2(), dual_sol)
         # Reduced cost of y = z1 = 1 at the dual solution, by hand: 3 - 3.5.
         # It improves, so there is no misprice. Counting ν once more would
         # give -0.5 - 1 + 3 = 1.5, which does not improve.
