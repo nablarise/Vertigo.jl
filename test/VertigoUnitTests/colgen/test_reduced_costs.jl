@@ -48,7 +48,7 @@ function test_reduced_costs_cuts_and_branching()
         variables = Vertigo.Reformulation.subproblem_variables(ws.decomp, sp_id)
         expected = Dict(zip(sort(collect(variables); by=v -> v.value), [20.5, 23.0, 30.0]))
         shared = compute_reduced_costs!(ws, Phase0(), dual_sol).values[sp_id]
-        alone = _compute_sp_reduced_costs(ws, dual_sol, sp_id)
+        alone = _compute_sp_reduced_costs(ws, Phase0(), dual_sol, sp_id)
         for (var, reduced_cost) in expected
             @test shared[var] ≈ reduced_cost atol=1e-10
             @test alone[var] ≈ reduced_cost atol=1e-10

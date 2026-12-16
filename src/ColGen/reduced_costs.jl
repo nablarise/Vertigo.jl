@@ -99,13 +99,13 @@ end
 
 # Hot path: both dual containers are built once, shared across subproblems.
 function _compute_sp_reduced_costs(
-    ws::ColGenWorkspace, sorted_duals::SortedDualVector,
-    original_var_duals::Dict, sp_id; ignore_original_cost=false
+    ws::ColGenWorkspace, phase::CGPhase, sorted_duals::SortedDualVector,
+    original_var_duals::Dict, sp_id
 )
     decomp = ws.decomp
     sp_rc = Dict{MOI.VariableIndex,Float64}()
     for sp_var in subproblem_variables(decomp, sp_id)
-        rc = ignore_original_cost ? 0.0 : original_cost(decomp, sp_id, sp_var)
+        rc = _objective_cost(phase, original_cost(decomp, sp_id, sp_var))
         rc -= _merge_dual_contrib(
             coupling_coefficients(decomp, sp_id, sp_var), sorted_duals
         )
@@ -121,37 +121,22 @@ end
 
 # Fallback: builds the dual containers per call (used by dw_stabilization.jl).
 function _compute_sp_reduced_costs(
-    ws::ColGenWorkspace, mast_dual_sol::MasterDualSolution, sp_id;
-    ignore_original_cost=false
+    ws::ColGenWorkspace, phase::CGPhase, mast_dual_sol::MasterDualSolution, sp_id
 )
     return _compute_sp_reduced_costs(
-        ws, _build_sorted_duals(mast_dual_sol), _original_var_duals(ws, mast_dual_sol),
-        sp_id; ignore_original_cost=ignore_original_cost
+        ws, phase, _build_sorted_duals(mast_dual_sol),
+        _original_var_duals(ws, mast_dual_sol), sp_id
     )
 end
 
 function compute_reduced_costs!(
-    ws::ColGenWorkspace, ::Union{Phase0,Phase2},
-    mast_dual_sol::MasterDualSolution
+    ws::ColGenWorkspace, phase::CGPhase, mast_dual_sol::MasterDualSolution
 )
     sorted_duals = _build_sorted_duals(mast_dual_sol)
     original_var_duals = _original_var_duals(ws, mast_dual_sol)
     return ReducedCosts(Dict(
         sp_id => _compute_sp_reduced_costs(
-            ws, sorted_duals, original_var_duals, sp_id
-        )
-        for sp_id in subproblem_ids(ws.decomp)
-    ))
-end
-
-function compute_reduced_costs!(
-    ws::ColGenWorkspace, ::Phase1, mast_dual_sol::MasterDualSolution
-)
-    sorted_duals = _build_sorted_duals(mast_dual_sol)
-    original_var_duals = _original_var_duals(ws, mast_dual_sol)
-    return ReducedCosts(Dict(
-        sp_id => _compute_sp_reduced_costs(
-            ws, sorted_duals, original_var_duals, sp_id; ignore_original_cost=true
+            ws, phase, sorted_duals, original_var_duals, sp_id
         )
         for sp_id in subproblem_ids(ws.decomp)
     ))

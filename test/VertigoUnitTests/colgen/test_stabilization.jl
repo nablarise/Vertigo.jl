@@ -124,6 +124,7 @@ function test_stabilization()
         test_misprice_inactive()
         test_misprice_deterministic_schedule()
         test_misprice_hard_cap()
+        test_misprice_original_cost()
     end
     @testset "[stabilization] iter_update" begin
         test_decrease_alpha()
@@ -332,6 +333,29 @@ function test_misprice_hard_cap()
     update_stabilization_after_misprice!(stab, nothing)
     @test stab.nb_misprices == 10
     @test stab.cur_smooth_dual_sol_coeff == 0.0
+end
+
+function test_misprice_original_cost()
+    # One variable of cost 10, covering one row of dual 4.
+    # Reduced cost of its column: 0 - 4 in Phase 1, 10 - 4 in Phase 2.
+    for (phase, is_misprice) in ((Phase1(), false), (Phase2(), true))
+        @testset "original cost in $(nameof(typeof(phase)))" begin
+            inst = GAPInstance(1, 1, [10.0;;], [1.0;;], [1.0])
+            ws = ColGenWorkspace(
+                build_gap_decomp(inst), ColGenConfig(smoothing_alpha=0.5)
+            )
+            row, _ = only(Vertigo.Reformulation.coupling_constraints(ws.decomp))
+            dual = _make_dual_sol(4.0, Dict(row => 4.0); cc_ids=[row])
+            stab = setup_stabilization!(ws, get_master(ws))
+            update_stabilization_after_master_optim!(stab, phase, dual)
+
+            sp_id = PricingSubproblemId(1)
+            sol = _SpSolution(sp_id, 0.0, [(MOI.VariableIndex(1), 1.0)])
+            columns = GeneratedColumns([PricingPrimalSolution(sp_id, sol)])
+
+            @test check_misprice(stab, columns, dual) == is_misprice
+        end
+    end
 end
 
 function test_decrease_alpha()
