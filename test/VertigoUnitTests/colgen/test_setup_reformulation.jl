@@ -197,6 +197,30 @@ function test_setup_reformulation_phase0_relaxes_branching_constraint()
     end
 end
 
+function test_setup_reformulation_phase0_simplex_strategy()
+    attr = MOI.RawOptimizerAttribute("simplex_strategy")
+
+    # HiGHS strategies: 0 lets it choose, 1 (its default) is dual, 4 is primal.
+    @testset "[setup_reformulation] phase 0 lets HiGHS choose the simplex" begin
+        ws, _ = build_phase_test_context()
+        model = master_model(ws.decomp)
+
+        Vertigo.ColGen.setup_reformulation!(ws, Phase0())
+
+        @test MOI.get(model, attr) == 0
+    end
+
+    @testset "[setup_reformulation] phase 0 keeps the user's simplex strategy" begin
+        ws, _ = build_phase_test_context()
+        model = master_model(ws.decomp)
+        MOI.set(model, attr, 1)
+
+        Vertigo.ColGen.setup_reformulation!(ws, Phase0())
+
+        @test MOI.get(model, attr) == 1
+    end
+end
+
 function test_setup_reformulation_phase1_zeroes_costs()
     @testset "[setup_reformulation] phase 1 zeroes all variable costs" begin
         ws, vars = build_phase_test_context()
@@ -330,6 +354,7 @@ end
 function test_setup_reformulation()
     test_setup_reformulation_phase0_relaxes_integrality()
     test_setup_reformulation_phase0_relaxes_branching_constraint()
+    test_setup_reformulation_phase0_simplex_strategy()
     test_setup_reformulation_phase1_zeroes_costs()
     test_teardown_reformulation_phase1_restores_costs()
     test_teardown_reformulation_phase1_restores_new_column_cost()

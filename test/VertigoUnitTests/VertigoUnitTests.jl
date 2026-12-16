@@ -44,6 +44,19 @@ function random_gap_instance(n_machines, n_tasks; seed=42)
     return GAPInstance(n_machines, n_tasks, cost, weight, capacity)
 end
 
+"""
+    fractional_root_gap_instance() -> GAPInstance
+
+A GAP instance whose root master LP only has fractional optimal solutions: its
+value is 22.5 while every cost is an integer. The integer optimum is 23. Both
+come from an LP and an IP over all the feasible columns, listed exhaustively.
+"""
+function fractional_root_gap_instance()
+    cost = [7.0 4 8 2 6; 4 9 6 3 4]
+    weight = [2.0 1 2 5 2; 1 3 5 4 4]
+    return GAPInstance(2, 5, cost, weight, [6.0, 9.0])
+end
+
 # ────────────────────────────────────────────────────────────────────────────────────────
 # Build ColGenWorkspace for a GAP instance
 # ────────────────────────────────────────────────────────────────────────────────────────
@@ -140,21 +153,22 @@ function build_gap_context(inst::GAPInstance; max_cg_iterations::Int=1000)
 end
 
 """
-    build_pure_master_y_decomp(set_bounds!) -> DWReformulation
+    build_pure_master_y_decomp(set_bounds!; sense) -> DWReformulation
 
 Decompose a GAP with two machines and three tasks whose only pure master
 variable `y` has cost 3 and coefficient 1 in each of the three `assign`
 constraints: with every `assign` dual at `π`, its reduced cost is `3 - 3π`.
-`set_bounds!(y)` sets the bounds of `y`, which is free otherwise.
+`set_bounds!(y)` sets the bounds of `y`, which is free otherwise. The sense
+is a minimization by default.
 """
-function build_pure_master_y_decomp(set_bounds!)
+function build_pure_master_y_decomp(set_bounds!; sense=MOI.MIN_SENSE)
     model = Model()
     @variable(model, x[k in 1:2, t in 1:3], Bin)
     @variable(model, y)
     set_bounds!(y)
     @constraint(model, assign[t in 1:3], sum(x[k, t] for k in 1:2) + y >= 1)
     @constraint(model, knapsack[k in 1:2], sum(x[k, t] for t in 1:3) <= 2)
-    @objective(model, Min, sum(x) + 3y)
+    @objective(model, sense, sum(x) + 3y)
     decomp, _ = @dantzig_wolfe model begin
         x[k, _] => subproblem(k)
         y => master()
@@ -171,6 +185,7 @@ include("reformulation/test_interface.jl")
 include("colgen/test_gap.jl")
 include("colgen/ip_management_tests.jl")
 include("colgen/test_stabilization.jl")
+include("colgen/test_reduced_costs.jl")
 include("colgen/test_setup_reformulation.jl")
 include("colgen/test_insert_columns.jl")
 include("colgen/test_build_cut_saf.jl")
@@ -179,6 +194,7 @@ include("colgen/test_max_cg_iterations.jl")
 include("colgen/test_dual_bounds.jl")
 include("colgen/test_pricing_optimization.jl")
 include("pricers/test_knapsack.jl")
+include("colgen/test_subgradient.jl")
 
 # TreeSearch
 include("treesearch/test_node.jl")
@@ -204,6 +220,8 @@ include("branching/test_branching_logger.jl")
 # BranchCutPrice
 include("branchcutprice/test_branch_and_price.jl")
 include("branchcutprice/test_rmp_heuristic.jl")
+include("branchcutprice/test_cut_separation.jl")
+include("branchcutprice/test_external_solution.jl")
 
 # DML
 include("dml/test_dml.jl")
@@ -215,6 +233,7 @@ include("dml/test_identical.jl")
 
 function run()
     test_reformulation_pure_master_contribution()
+    test_reformulation_pure_master_contribution_max()
     test_gap_decomposition_builder()
     test_gap_column_pool_populated()
     test_gap_lp_dual_bound_matches_primal()
@@ -232,6 +251,8 @@ function run()
     test_colgen_dual_bound_fixed_pure_master()
     test_colgen_pricing_optimization_optional_subproblem()
     test_knapsack_pricer()
+    test_subgradient()
+    test_colgen_pricing_optimization_dual_bound()
     test_branching_strategy()
     test_lp_probe()
     test_strong_branching()
@@ -240,7 +261,10 @@ function run()
     test_branching_logger()
     test_branch_and_price()
     test_rmp_heuristic()
+    test_cut_separation()
+    test_external_solution()
     test_stabilization()
+    test_reduced_costs()
     test_setup_reformulation()
     test_insert_columns()
     test_build_cut_saf()

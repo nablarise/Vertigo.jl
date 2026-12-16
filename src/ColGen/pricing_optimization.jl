@@ -103,16 +103,25 @@ column generation iteration.
 
 Unlike [`PricingSolution`](@ref), which is the raw output of a single
 subproblem call (including infeasibility flags and bounds),
-`GeneratedColumns` retains only the solutions whose reduced cost is
-improving. These are the columns that will be inserted into the
+`GeneratedColumns` retains in `collection` only the solutions whose reduced
+cost is improving. These are the columns that will be inserted into the
 restricted master problem.
 
 Columns are added via [`push_in_set!`](@ref). The column generation loop
 calls it only for columns whose [`column_reduced_cost`](@ref) improves.
+
+`best_solutions` holds, for each subproblem, the pricing solution of best
+reduced cost, improving or not, set with [`set_best_solution!`](@ref). The
+smoothing reads the subgradient of the Lagrangian function from them.
 """
 struct GeneratedColumns
     collection::Vector{PricingPrimalSolution}
+    best_solutions::Dict{PricingSubproblemId,PricingPrimalSolution}
 end
+
+GeneratedColumns(collection) = GeneratedColumns(
+    collection, Dict{PricingSubproblemId,PricingPrimalSolution}()
+)
 
 function set_of_columns(::ColGenWorkspace)
     return GeneratedColumns(PricingPrimalSolution[])
@@ -129,6 +138,17 @@ It does not filter: the column generation loop decides beforehand, from
 function push_in_set!(set::GeneratedColumns, sol::PricingPrimalSolution)
     push!(set.collection, sol)
     return true
+end
+
+"""
+    set_best_solution!(set, sp_id, sol)
+
+Record `sol` as the pricing solution of best reduced cost of subproblem
+`sp_id` in this iteration.
+"""
+function set_best_solution!(set::GeneratedColumns, sp_id, sol::PricingPrimalSolution)
+    set.best_solutions[sp_id] = sol
+    return nothing
 end
 
 # ── Pricing subproblem optimizer ──────────────────────────────────────────────
@@ -205,10 +225,11 @@ Solve the pricing subproblem `sp_id` with `MOI.optimize!` and return its
 bounds and its optimal solution as a column.
 
 A pricer returns raw subproblem values; the framework adds the fixed cost
-`fₖ` (by phase) and the convexity duals ν. The bounds and the column value
-are all the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`, and every solution
-found is returned, improving or not: the column generation loop decides
-from [`column_reduced_cost`](@ref).
+`fₖ` (by phase) and the convexity duals ν. The primal bound and the column
+value are the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`. The dual bound is the
+one the solver proved, which differs when it stops within its gap tolerance.
+Every solution found is returned, improving or not: the column generation loop
+decides from [`column_reduced_cost`](@ref).
 """
 function optimize_pricing_problem!(
     ws::ColGenWorkspace,
@@ -232,6 +253,7 @@ function optimize_pricing_problem!(
     end
 
     sp_obj = MOI.get(sp_model, MOI.ObjectiveValue())
+    sp_bound = MOI.get(sp_model, MOI.ObjectiveBound())
 
     # Extract solution — filter to SP decision variables
     sp_vars = Set(subproblem_variables(ws.decomp, sp_id))
@@ -246,5 +268,5 @@ function optimize_pricing_problem!(
 
     primal_sol = PricingPrimalSolution(sp_id, sol)
 
-    return PricingSolution(false, false, sp_obj, sp_obj, [primal_sol])
+    return PricingSolution(false, false, sp_obj, sp_bound, [primal_sol])
 end

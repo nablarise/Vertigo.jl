@@ -7,6 +7,7 @@ module ColGen
 using JuMP
 using MathOptInterface
 const MOI = MathOptInterface
+import HiGHS
 using Printf
 
 using ..Reformulation
@@ -33,6 +34,9 @@ include("helpers.jl")
 # ── Configuration ────────────────────────────────────────────────────────────
 include("config.jl")
 
+# ── Solver parameters ─────────────────────────────────────────────────────────
+include("solver_parameters.jl")
+
 # ── Context and phase/stage control ───────────────────────────────────────────
 include("context.jl")
 
@@ -44,6 +48,7 @@ include("column_insertion.jl")
 include("dual_bounds.jl")
 include("dw_stabilization.jl")
 include("ip_management.jl")
+include("subgradient.jl")
 include("logger.jl")
 
 # ── Exports ───────────────────────────────────────────────────────────────────
@@ -52,7 +57,7 @@ include("logger.jl")
 export ColGenConfig, ColGenWorkspace, ColGenLoggerWorkspace
 export run_col_gen, run_column_generation, ColGenOutput
 export ColGenStatus, optimal, master_infeasible, subproblem_infeasible, iteration_limit, ip_pruned, time_limit
-export CGPhase, Phase0, Phase1, Phase2
+export CGPhase, SubgradientPhase, Phase0, Phase1, Phase2
 export WentgesSmoothing, NoStabilization
 
 end # module ColGen

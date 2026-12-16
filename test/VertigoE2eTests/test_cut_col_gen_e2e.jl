@@ -130,13 +130,13 @@ function test_fenchel_cut_gap()
                 separator=separator,
                 max_cut_rounds=20,
                 min_gap_improvement=0.0,
-                node_limit=1,
+                node_limit=20,
                 log_level=2
             )
         )
         output = run_branch_and_price(bcp_ws)
 
-        @test output.status in (Vertigo.OPTIMAL, Vertigo.NODE_LIMIT)
+        @test output.status == Vertigo.OPTIMAL
         @test !isnothing(output.incumbent)
         @test abs(
             output.incumbent.obj_value - 440.55

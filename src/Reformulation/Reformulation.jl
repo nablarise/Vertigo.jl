@@ -50,6 +50,7 @@ export DWReformulationBuilder
 export add_subproblem!, add_sp_variable!, add_coupling_coefficient!
 export add_setup_variable!
 export add_mapping!, add_pure_master_variable!, add_pure_master_coupling!
+export add_pure_master_mapping!
 export add_coupling_constraint!, build
 
 # Cut separation
@@ -57,8 +58,10 @@ export AbstractCutSeparator, SeparatedCut, separate, CustomCutSeparator
 
 # Interface functions
 export original_cost, coupling_coefficients
-export mapped_original_var, mapped_subproblem_var, original_variables, orig_var_type
+export mapped_original_var, mapped_subproblem_var, mapped_pure_master_var
+export original_variables, orig_var_type
 export subproblem_ids, subproblem_variables, subproblem_fixed_cost
+export subproblem_variable_is_integer
 export convexity_bounds, nb_subproblem_multiplicity, has_setup_variable
 export pure_master_variables, pure_master_cost, pure_master_bounds
 export pure_master_is_integer, pure_master_coupling_coefficients
@@ -73,7 +76,7 @@ export column_nonzero_entries
 # Derived computations
 export compute_column_original_cost, compute_column_coupling_coefficients
 export compute_sp_reduced_costs, compute_column_reduced_cost
-export compute_dual_bound_pure_master_contribution
+export compute_dual_bound_pure_master_contribution, pure_master_lagrangian_value
 export compute_branching_column_coefficient, project_to_original
 
 end # module Reformulation
