@@ -83,9 +83,15 @@ function _is_projection_integral(mast_primal_sol, ws)
             end
         end
     end
-    return all(n -> _is_integral(n) && n < 1.5, values(copies)) &&
-        all(_is_integral, values(integer_values)) &&
+    each_subproblem_used_at_most_once = all(values(copies)) do n
+        _is_integral(n) && n < 1.5
+    end
+    integer_projections_are_integral = all(_is_integral, values(integer_values))
+    pure_master_variables_are_integral =
         _are_pure_master_variables_integral(vars, decomp)
+    return each_subproblem_used_at_most_once &&
+        integer_projections_are_integral &&
+        pure_master_variables_are_integral
 end
 
 _is_integral(val) = abs(val - round(val)) <= INTEGRALITY_TOL
