@@ -13,6 +13,7 @@ function coupling_coefficients end
 # ── M direction (x → z): for propagation ────────────────────────────────────
 function mapped_original_var end
 function mapped_subproblem_var end
+function mapped_pure_master_var end
 function original_variables end
 
 # ── Subproblem queries ────────────────────────────────────────────────────────

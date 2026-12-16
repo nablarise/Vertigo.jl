@@ -22,6 +22,7 @@ mutable struct DWReformulationBuilder{X}
     forward_map::Dict{X,Tuple{PricingSubproblemId,_VI}}
     inverse_map::Dict{Tuple{PricingSubproblemId,_VI},X}
     all_orig_vars_set::Set{X}
+    pm_map::Dict{X,_VI}
     coupling_cstrs::Vector{Tuple{TaggedCI,Float64}}
 end
 
@@ -41,6 +42,7 @@ function DWReformulationBuilder{X}(; minimize::Bool=true) where {X}
         Dict{X,Tuple{PricingSubproblemId,_VI}}(),
         Dict{Tuple{PricingSubproblemId,_VI},X}(),
         Set{X}(),
+        Dict{X,_VI}(),
         Tuple{TaggedCI,Float64}[]
     )
 end
@@ -160,6 +162,22 @@ function add_pure_master_coupling!(
     return nothing
 end
 
+"""
+    add_pure_master_mapping!(builder, orig_var, y_id)
+
+Declare that the pure master variable `y_id` is the original variable
+`orig_var`, so that a solution given in the original variables can hold it.
+"""
+function add_pure_master_mapping!(
+    b::DWReformulationBuilder{X}, orig_var::X, y_id::_VI
+) where {X}
+    if haskey(b.pm_map, orig_var) || haskey(b.forward_map, orig_var)
+        error("Original variable $orig_var is already mapped.")
+    end
+    b.pm_map[orig_var] = y_id
+    return nothing
+end
+
 function add_coupling_constraint!(
     b::DWReformulationBuilder, cstr_id, rhs::Float64
 )
@@ -244,7 +262,7 @@ function build(b::DWReformulationBuilder{X}) where {X}
     )
 
     return DWReformulation(
-        subproblems, pm_vars, mapping, b.coupling_cstrs, b.minimize,
+        subproblems, pm_vars, mapping, b.pm_map, b.coupling_cstrs, b.minimize,
         nothing,
         Dict{PricingSubproblemId,Any}(),
         Dict{PricingSubproblemId,TaggedCI}(),

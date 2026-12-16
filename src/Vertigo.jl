@@ -45,6 +45,7 @@ export DWReformulation, DWReformulationBuilder
 export add_subproblem!, add_sp_variable!, add_coupling_coefficient!
 export add_setup_variable!
 export add_mapping!, add_pure_master_variable!, add_pure_master_coupling!
+export add_pure_master_mapping!
 export add_coupling_constraint!, build
 
 # MOI type wrappers

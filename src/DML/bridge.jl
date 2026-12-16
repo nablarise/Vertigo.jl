@@ -445,6 +445,7 @@ function _register_pure_master_data!(
             add_pure_master_variable!(
                 builder, moi_idx, cost, lb, ub, is_int
             )
+            add_pure_master_mapping!(builder, orig_var, moi_idx)
 
             # Find coupling constraints involving this variable
             for (constr_name, constr_indexes) in master_constrs
