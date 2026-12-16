@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Nablarise. All rights reserved.
+# Copyright (c) 2026 Nablarise. All rights reserved.
 # Author: Guillaume Marques <guillaume@nablarise.com>
 # SPDX-License-Identifier: MIT
 
@@ -56,28 +56,38 @@ function test_reduced_costs_cuts_and_branching()
     end
 end
 
-function test_reduced_costs_update()
-    @testset "[reduced_costs] the rest of the objective is kept" begin
+# A custom pricer stands in for the subproblem model. `MOI.modify` is all it
+# has to implement to receive the reduced costs.
+struct _CostRecorder
+    costs::Dict{MOI.VariableIndex,Float64}
+end
+
+function MOI.modify(
+    recorder::_CostRecorder,
+    ::MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}},
+    change::MOI.ScalarCoefficientChange{Float64}
+)
+    recorder.costs[change.variable] = change.new_coefficient
+    return nothing
+end
+
+function test_reduced_costs_update_custom_pricer()
+    @testset "[reduced_costs] a custom pricer receives them by MOI.modify" begin
         inst = GAPInstance(1, 2, [10.0 20.0], [1.0 1.0], [2.0])
         ws = ColGenWorkspace(build_gap_decomp(inst), ColGenConfig())
         sp_id = PricingSubproblemId(1)
-        model = Vertigo.Reformulation.sp_model(ws.decomp, sp_id)
-        z1, z2 = MOI.get(model, MOI.ListOfVariableIndices())
-        auxiliary = MOI.add_variable(model)
-        attribute = MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}()
-        MOI.set(model, attribute, 10.0 * z1 + 20.0 * z2 + 4.0 * auxiliary + 5.0)
+        recorder = _CostRecorder(Dict{MOI.VariableIndex,Float64}())
+        sp_models(ws.decomp)[sp_id] = recorder
+        reduced_costs = Dict(MOI.VariableIndex(1) => -1.5, MOI.VariableIndex(2) => 0.0)
 
-        update_reduced_costs!(
-            ws, Phase0(), ReducedCosts(Dict(sp_id => Dict(z1 => -1.5, z2 => 0.0)))
-        )
+        update_reduced_costs!(ws, Phase0(), ReducedCosts(Dict(sp_id => reduced_costs)))
 
-        objective = MOI.get(model, attribute)
-        @test isapprox(objective, -1.5 * z1 + 4.0 * auxiliary + 5.0; atol=1e-10)
+        @test recorder.costs == reduced_costs
     end
 end
 
 function test_reduced_costs()
     test_reduced_costs_merge()
     test_reduced_costs_cuts_and_branching()
-    test_reduced_costs_update()
+    test_reduced_costs_update_custom_pricer()
 end

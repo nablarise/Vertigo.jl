@@ -160,12 +160,13 @@ end
 function update_reduced_costs!(ws::ColGenWorkspace, ::CGPhase, red_costs::ReducedCosts)
     for (sp_id, sp_rc) in red_costs.values
         spm = sp_model(ws.decomp, sp_id)
-        # One `MOI.modify` per variable would search the whole objective each time.
-        attribute = MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}()
-        objective = MOI.get(spm, attribute)
-        terms = [MOI.ScalarAffineTerm(rc_value, var) for (var, rc_value) in sp_rc]
-        append!(terms, (t for t in objective.terms if !haskey(sp_rc, t.variable)))
-        MOI.set(spm, attribute, MOI.ScalarAffineFunction(terms, objective.constant))
+        for (var_index, rc_value) in sp_rc
+            MOI.modify(
+                spm,
+                MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
+                MOI.ScalarCoefficientChange(var_index, rc_value)
+            )
+        end
     end
     return nothing
 end
