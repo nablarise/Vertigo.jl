@@ -32,7 +32,10 @@ get_dual_sol(sol::MasterSolution) = sol.dual_sol
 
 is_better_primal_sol(::MasterPrimalSolution, ::Nothing) = true
 
-function optimize_master_lp_problem!(master, ::ColGenWorkspace)
+function optimize_master_lp_problem!(master, ws::ColGenWorkspace)
+    if ws.subgradient.active
+        return _subgradient_master_result(master, ws)
+    end
     MOI.optimize!(moi_master(master))
 
     obj_value = MOI.get(moi_master(master), MOI.ObjectiveValue())

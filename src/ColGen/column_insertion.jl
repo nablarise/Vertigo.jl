@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 """
+    _objective_cost(::SubgradientPhase, col_cost) -> Float64
     _objective_cost(::Phase0, col_cost) -> Float64
     _objective_cost(::Phase1, col_cost) -> Float64
     _objective_cost(::Phase2, col_cost) -> Float64
@@ -10,7 +11,7 @@
 Objective coefficient for a new column variable in the master.
 Phase 1 uses zero (only artificial variables carry cost).
 """
-_objective_cost(::Union{Phase0,Phase2}, col_cost::Float64) = col_cost
+_objective_cost(::Union{SubgradientPhase,Phase0,Phase2}, col_cost::Float64) = col_cost
 _objective_cost(::Phase1, ::Float64) = 0.0
 
 """
