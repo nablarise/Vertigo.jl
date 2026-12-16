@@ -5,6 +5,7 @@
 struct SubproblemData
     variables::Vector{_VI}
     original_costs::Dict{_VI,Float64}
+    integer_variables::Set{_VI}
     coupling_coeffs::CouplingCoefficients
     fixed_cost::Float64
     convexity_lb::Float64

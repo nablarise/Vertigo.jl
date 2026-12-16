@@ -17,7 +17,8 @@ _objective_cost(::Phase1, ::Float64) = 0.0
 """
     _column_row_coefficients(ws, sp_id, sol) -> Dict{TaggedCI,Float64}
 
-Coefficients of a column in the master rows, convexity rows excluded.
+Coefficients of a column in the dualized master rows. A convexity row is one
+of them only when the subproblem has a setup variable.
 """
 function _column_row_coefficients(ws::ColGenWorkspace, sp_id, sol)
     decomp = ws.decomp

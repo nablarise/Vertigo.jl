@@ -18,7 +18,9 @@ variables).
 - `non_zero_integral`: integer variables (columns or pure master)
   with nonzero multiplicity.
 - `non_zero_continuous`: continuous pure master variables with
-  nonzero value.
+  nonzero value, and columns with a fractional value. The columns of
+  a subproblem then average to one of its solutions, with every
+  integer variable integral.
 """
 struct MasterIpPrimalSol
     obj_value::Float64
@@ -107,13 +109,12 @@ always maximizes.
 """
 Base.@kwdef mutable struct SubgradientState
     active::Bool = false
-    rhs::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
     duals::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
     best_duals::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
     direction::Dict{TaggedCI,Float64} = Dict{TaggedCI,Float64}()
-    # Best solution of each subproblem: its reduced cost and row coefficients.
-    choices::Dict{PricingSubproblemId,Tuple{Float64,Dict{TaggedCI,Float64}}} =
-        Dict{PricingSubproblemId,Tuple{Float64,Dict{TaggedCI,Float64}}}()
+    # Best solution of each subproblem in the last pricing.
+    oracle_sols::Dict{PricingSubproblemId,_SpSolution} =
+        Dict{PricingSubproblemId,_SpSolution}()
     best_value::Float64 = -Inf
     gap::Float64 = 0.0       # guessed distance to the optimum, relative
     stall::Int = 0
@@ -355,6 +356,7 @@ end
 
 function setup_reformulation!(ws::ColGenWorkspace, phase::Phase0)
     model = master_model(ws.decomp)
+    _choose_simplex_from_basis!(model)
     # Artificial variables left by a previous run are replaced, not stacked.
     _remove_artificial_vars!(ws)
     sense = is_minimization(ws.decomp) ? 1 : -1

@@ -44,11 +44,17 @@ mutable struct WentgesSmoothing
     smooth_dual_sol_coeff::Float64
     cur_smooth_dual_sol_coeff::Float64
     stab_center::Union{Nothing,MasterDualSolution}
+    # π̂^τ, the center at the start of the iteration. Pricing may move
+    # `stab_center` before the angle test, which measures from here.
+    in_point::Union{Nothing,MasterDualSolution}
     best_lagrangian_bound::Float64
     nb_misprices::Int
     last_phase::Any
-    last_generated_columns::Union{Nothing,GeneratedColumns}
-    last_sep_dual_sol::Union{Nothing,MasterDualSolution}
+    # One pricing solution per subproblem, from the first separation point of
+    # the iteration, π̃₀: the angle test reads the subgradient there (Sadykov
+    # 2019, Step 6), not at the separation points of the mispricings.
+    sep_dual_sol::Union{Nothing,MasterDualSolution}
+    oracle_sols::Union{Nothing,Dict{PricingSubproblemId,_SpSolution}}
 end
 
 # ── Setup ────────────────────────────────────────────────────────────────────
@@ -58,7 +64,7 @@ function setup_stabilization!(ws::ColGenWorkspace, _master)
         init_lb = is_minimization(ws) ? -Inf : Inf
         return WentgesSmoothing(
             ws, ws.smoothing_alpha, ws.smoothing_alpha,
-            nothing, init_lb, 0, nothing, nothing, nothing
+            nothing, nothing, init_lb, 0, nothing, nothing, nothing
         )
     end
     return NoStabilization()
@@ -76,6 +82,8 @@ get_stab_dual_sol(::WentgesSmoothing, ::SubgradientPhase, dual_sol::MasterDualSo
 function update_stabilization_after_master_optim!(
     stab::WentgesSmoothing, phase, mast_dual_sol::MasterDualSolution
 )
+    stab.oracle_sols = nothing
+
     # Phase change: reset center and best bound
     if phase != stab.last_phase
         stab.stab_center = nothing
@@ -86,8 +94,10 @@ function update_stabilization_after_master_optim!(
     # First iteration with this phase: initialize center
     if isnothing(stab.stab_center)
         stab.stab_center = mast_dual_sol
+        stab.in_point = mast_dual_sol
         return false
     end
+    stab.in_point = stab.stab_center
 
     # Reset misprice state for the new iteration
     stab.cur_smooth_dual_sol_coeff = stab.smooth_dual_sol_coeff
@@ -146,8 +156,16 @@ function update_stabilization_after_pricing_optim!(
     sep_mast_dual_sol
 )
     ws.subgradient.active && return nothing
-    stab.last_generated_columns = generated_columns
-    stab.last_sep_dual_sol = sep_mast_dual_sol
+    if isnothing(stab.oracle_sols)
+        stab.sep_dual_sol = sep_mast_dual_sol
+        # A pricer may return no solution, e.g. none below its threshold: that
+        # subproblem is absent and left out of the subgradient, which is exact
+        # when its multiplicity is a lower convexity bound of zero.
+        stab.oracle_sols = Dict(
+            sp_id => pricing_sol.solution
+            for (sp_id, pricing_sol) in generated_columns.best_solutions
+        )
+    end
 
     if is_minimization(ws)
         if pseudo_db > stab.best_lagrangian_bound
@@ -181,7 +199,9 @@ function check_misprice(
         sol = pricing_sol.solution
 
         # Compute RC at π^out (the original LP dual, not the smoothed one)
-        sp_rc_at_out = _compute_sp_reduced_costs(ws, mast_dual_sol, sp_id)
+        sp_rc_at_out = _compute_sp_reduced_costs(
+            ws, stab.last_phase, mast_dual_sol, sp_id
+        )
 
         # The reduced cost of a setup variable already holds ν.
         ν_lb, ν_ub = if has_setup_variable(decomp, sp_id)
@@ -227,48 +247,23 @@ end
 function update_stabilization_after_iter!(
     stab::WentgesSmoothing, mast_dual_sol::MasterDualSolution
 )
-    isnothing(stab.stab_center) && return nothing
-    isnothing(stab.last_generated_columns) && return nothing
-    isnothing(stab.last_sep_dual_sol) && return nothing
+    isnothing(stab.in_point) && return nothing
+    isnothing(stab.oracle_sols) && return nothing
 
-    ws = stab.ws
-    decomp = ws.decomp
-    center = stab.stab_center
-    out = mast_dual_sol
-
-    # Compute subgradient direction product:
-    # Σ_i g^sep_i * (π^out_i - π^in_i)
-    # where g^sep_i = rhs_i - Σ_k m_k * Σ_t A_{i,t}^k * z_t^k
+    g = _lagrangian_subgradient(
+        stab.ws, stab.last_phase, stab.sep_dual_sol, stab.oracle_sols
+    )
     direction_product = 0.0
-
-    # Compute column contributions per coupling constraint
-    col_contrib = Dict{Any,Float64}()
-    for pricing_sol in stab.last_generated_columns.collection
-        sp_id = pricing_sol.sp_id
-        sol = pricing_sol.solution
-
-        # Every kept column improves: its multiplicity is the convexity
-        # upper bound.
-        _, mult = convexity_bounds(decomp, sp_id)
-
-        for (sp_var, val) in nonzero_entries(sol)
-            for entry in coupling_coefficients(decomp, sp_id, sp_var)
-                cstr = entry.constraint_id
-                col_contrib[cstr] = get(col_contrib, cstr, 0.0) +
-                    entry.coefficient * val * mult
-            end
-        end
+    for (cstr_id, g_i) in g
+        pi_out = _dual_value(mast_dual_sol, cstr_id)
+        pi_in = _dual_value(stab.in_point, cstr_id)
+        direction_product += g_i * (pi_out - pi_in)
     end
 
-    # Iterate coupling constraints to compute direction product
-    for (cstr_id, rhs) in coupling_constraints(decomp)
-        g_sep = rhs - get(col_contrib, cstr_id, 0.0)
-        pi_out = _dual_value(out, cstr_id)
-        pi_in = _dual_value(center, cstr_id)
-        direction_product += g_sep * (pi_out - pi_in)
-    end
-
-    # Adjust α based on direction product
+    # A positive product means L still increases from π̃ towards π^out: the
+    # step can be longer, so α goes down. This follows the text and figures of
+    # Pessoa et al. (2018, p. 13) and Sadykov (2019, p. 24); the pseudocode of
+    # both (Table 1 Step 4, Step 6) states the opposite.
     if direction_product > 0
         stab.smooth_dual_sol_coeff = max(
             0.0, stab.smooth_dual_sol_coeff - 0.1
@@ -280,6 +275,69 @@ function update_stabilization_after_iter!(
     end
 
     return nothing
+end
+
+# Right-hand sides of the dualized rows: coupling constraints, robust cuts,
+# branching constraints, and the convexity rows of the subproblems with a setup
+# variable. The other convexity rows stay in the Lagrangian subproblem.
+function _dualized_rhs(ws::ColGenWorkspace)
+    master = master_model(ws.decomp)
+    master_rows = _setup_convexity_ids(ws.decomp)
+    append!(master_rows, (cut.constraint_index for cut in ws.robust_cuts))
+    append!(master_rows, (bc.constraint_index for bc in ws.branching_constraints))
+
+    rhs = Dict{TaggedCI,Float64}(coupling_constraints(ws.decomp))
+    for row in master_rows
+        rhs[row] = with_typed_ci(
+            ci -> _rhs(MOI.get(master, MOI.ConstraintSet(), ci)), row
+        )
+    end
+    return rhs
+end
+
+# Subgradient of the Lagrangian function at `sep_dual_sol`, where the
+# subproblems returned `oracle_sols`, on the dualized rows:
+#     g_i = rhs_i - Σ_k m_k Σ_t A_{i,t}^k z_t^k - Σ_s φ_{i,s} ỹ_s
+#                                                     (Sadykov 2019, eq. 2.29)
+# m_k is the multiplicity the dual bound gives subproblem k, ỹ_s the bound it
+# gives pure master variable s.
+function _lagrangian_subgradient(ws::ColGenWorkspace, phase, sep_dual_sol, oracle_sols)
+    decomp = ws.decomp
+    g = _dualized_rhs(ws)
+    for (sp_id, sol) in oracle_sols
+        coefficients = _column_row_coefficients(ws, sp_id, sol)
+        # The reduced cost the pricing reported also subtracts the convexity
+        # duals, which the Lagrangian function does not.
+        sp_value = _objective_cost(
+            phase, compute_column_original_cost(decomp, sp_id, sol)
+        )
+        for (row, coefficient) in coefficients
+            sp_value -= coefficient * _dual_value(sep_dual_sol, row)
+        end
+        mult = _lagrangian_multiplicity(decomp, sp_id, sp_value)
+        for (row, coefficient) in coefficients
+            g[row] -= mult * coefficient
+        end
+    end
+    _subtract_pure_master_activity!(g, ws, phase, sep_dual_sol)
+    return g
+end
+
+# Pure master variables appear in coupling constraints only.
+function _subtract_pure_master_activity!(g, ws::ColGenWorkspace, phase, sep_dual_sol)
+    decomp = ws.decomp
+    for y_var in pure_master_variables(decomp)
+        entries = pure_master_coupling_coefficients(decomp, y_var)
+        rc_y = _objective_cost(phase, pure_master_cost(decomp, y_var))
+        for entry in entries
+            rc_y -= entry.coefficient * _dual_value(sep_dual_sol, entry.constraint_id)
+        end
+        y = pure_master_lagrangian_value(decomp, y_var, rc_y)
+        for entry in entries
+            g[entry.constraint_id] -= entry.coefficient * y
+        end
+    end
+    return g
 end
 
 # ── Iteration logging dispatch ───────────────────────────────────────────────

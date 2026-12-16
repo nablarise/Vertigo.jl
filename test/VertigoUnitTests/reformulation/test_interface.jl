@@ -36,3 +36,19 @@ function test_reformulation_pure_master_contribution()
         end
     end
 end
+
+# In maximization, the contribution is the largest of the two bound products.
+function test_reformulation_pure_master_contribution_max()
+    @testset "[pure_master_contribution] maximization" begin
+        decomp = build_pure_master_y_decomp(
+            y -> (set_lower_bound(y, 2); set_upper_bound(y, 7)); sense=MOI.MAX_SENSE
+        )
+        # Reduced costs 3, 0 and -3, by hand: 3 × 7, 0 and -3 × 2.
+        for (dual, value) in ((0.0, 21.0), (1.0, 0.0), (2.0, -6.0))
+            contribution = compute_dual_bound_pure_master_contribution(
+                decomp, _ -> dual
+            )
+            @test contribution ≈ value atol=1e-10
+        end
+    end
+end

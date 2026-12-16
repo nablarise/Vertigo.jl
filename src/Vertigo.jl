@@ -45,6 +45,7 @@ export DWReformulation, DWReformulationBuilder
 export add_subproblem!, add_sp_variable!, add_coupling_coefficient!
 export add_setup_variable!
 export add_mapping!, add_pure_master_variable!, add_pure_master_coupling!
+export add_pure_master_mapping!
 export add_coupling_constraint!, build
 
 # MOI type wrappers
@@ -61,6 +62,7 @@ export WentgesSmoothing, NoStabilization
 
 # Decomposition interface query functions
 export subproblem_ids, subproblem_variables, subproblem_fixed_cost, convexity_bounds
+export subproblem_variable_is_integer
 export has_setup_variable
 export coupling_constraints, is_minimization, original_cost, coupling_coefficients
 export pure_master_variables, pure_master_cost, pure_master_bounds

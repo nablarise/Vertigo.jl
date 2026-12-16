@@ -27,10 +27,14 @@ function _build_sorted_duals(mast_dual_sol::MasterDualSolution)
     return SortedDualVector(result)
 end
 
+_row_of(row::TaggedCI) = row
+_row_of(entry::Tuple{TaggedCI,Float64}) = first(entry)
+
 """
     _merge_dual_contrib(coupling_view, sorted_duals) -> Float64
 
-Two-pointer merge of sorted coupling entries against sorted dual vector.
+Two-pointer merge of sorted coupling entries against sorted dual vector. It
+starts at the first entry: most columns touch few of the rows.
 Both sides must be sorted by TaggedCI. Returns Σ aᵢⱼ·πᵢ.
 """
 function _merge_dual_contrib(
@@ -39,7 +43,10 @@ function _merge_dual_contrib(
 )
     contrib = 0.0
     duals = sorted_duals.entries
-    j = 1
+    if isempty(coupling_view)
+        return contrib
+    end
+    j = searchsortedfirst(duals, first(coupling_view).constraint_id; by = _row_of)
     m = length(duals)
     for entry in coupling_view
         cid = entry.constraint_id
@@ -63,88 +70,95 @@ function _dual_value(dual_sol::MasterDualSolution, idx::TaggedCI)
     return get(dual_sol.sol.constraint_duals, idx, 0.0)
 end
 
-# Hot path: sorted duals built once, shared across subproblems.
+"""
+    _original_var_duals(ws, mast_dual_sol) -> Dict{X,Float64}
+
+What the active branching constraints and robust cuts take from the reduced
+cost of each original variable: the sum of their duals times its coefficients.
+"""
+function _original_var_duals(
+    ws::ColGenWorkspace{<:DWReformulation{X}}, mast_dual_sol::MasterDualSolution
+) where {X}
+    duals = Dict{X,Float64}()
+    for bc in ws.branching_constraints
+        σ = _dual_value(mast_dual_sol, bc.constraint_index)
+        if !iszero(σ)
+            duals[bc.orig_var] = get(duals, bc.orig_var, 0.0) + σ
+        end
+    end
+    for cut in ws.robust_cuts
+        σ = _dual_value(mast_dual_sol, cut.constraint_index)
+        if !iszero(σ)
+            for (orig_var, coefficient) in cut.coefficients
+                duals[orig_var] = get(duals, orig_var, 0.0) + coefficient * σ
+            end
+        end
+    end
+    return duals
+end
+
+# Hot path: both dual containers are built once, shared across subproblems.
 function _compute_sp_reduced_costs(
-    ws::ColGenWorkspace, mast_dual_sol::MasterDualSolution,
-    sorted_duals::SortedDualVector, sp_id; zero_cost=false
+    ws::ColGenWorkspace, phase::CGPhase, sorted_duals::SortedDualVector,
+    original_var_duals::Dict, sp_id
 )
     decomp = ws.decomp
     sp_rc = Dict{MOI.VariableIndex,Float64}()
     for sp_var in subproblem_variables(decomp, sp_id)
-        rc = zero_cost ? 0.0 : original_cost(decomp, sp_id, sp_var)
+        rc = _objective_cost(phase, original_cost(decomp, sp_id, sp_var))
         rc -= _merge_dual_contrib(
             coupling_coefficients(decomp, sp_id, sp_var), sorted_duals
         )
         # TODO: adjust reduced costs for non-robust cut duals
-        for bc in ws.branching_constraints
-            σ = _dual_value(mast_dual_sol, bc.constraint_index)
-            iszero(σ) && continue
-            if mapped_original_var(decomp, sp_id, sp_var) == bc.orig_var
-                rc -= σ
-            end
-        end
-        for cut in ws.robust_cuts
-            σ = _dual_value(mast_dual_sol, cut.constraint_index)
-            iszero(σ) && continue
-            ov = mapped_original_var(decomp, sp_id, sp_var)
-            if ov !== nothing
-                c = get(cut.coefficients, ov, 0.0)
-                if !iszero(c)
-                    rc -= c * σ
-                end
-            end
+        if !isempty(original_var_duals)
+            orig_var = mapped_original_var(decomp, sp_id, sp_var)
+            rc -= get(original_var_duals, orig_var, 0.0)
         end
         sp_rc[sp_var] = rc
     end
     return sp_rc
 end
 
-# Fallback: builds sorted duals per call (used by dw_stabilization.jl).
+# Fallback: builds the dual containers per call (used by dw_stabilization.jl).
 function _compute_sp_reduced_costs(
-    ws::ColGenWorkspace, mast_dual_sol::MasterDualSolution, sp_id;
-    zero_cost=false
+    ws::ColGenWorkspace, phase::CGPhase, mast_dual_sol::MasterDualSolution, sp_id
 )
-    sorted_duals = _build_sorted_duals(mast_dual_sol)
     return _compute_sp_reduced_costs(
-        ws, mast_dual_sol, sorted_duals, sp_id; zero_cost=zero_cost
+        ws, phase, _build_sorted_duals(mast_dual_sol),
+        _original_var_duals(ws, mast_dual_sol), sp_id
     )
 end
 
 function compute_reduced_costs!(
-    ws::ColGenWorkspace, ::Union{SubgradientPhase,Phase0,Phase2},
-    mast_dual_sol::MasterDualSolution
+    ws::ColGenWorkspace, phase::CGPhase, mast_dual_sol::MasterDualSolution
 )
     sorted_duals = _build_sorted_duals(mast_dual_sol)
+    original_var_duals = _original_var_duals(ws, mast_dual_sol)
     return ReducedCosts(Dict(
         sp_id => _compute_sp_reduced_costs(
-            ws, mast_dual_sol, sorted_duals, sp_id
+            ws, phase, sorted_duals, original_var_duals, sp_id
         )
         for sp_id in subproblem_ids(ws.decomp)
     ))
 end
 
-function compute_reduced_costs!(
-    ws::ColGenWorkspace, ::Phase1, mast_dual_sol::MasterDualSolution
-)
-    sorted_duals = _build_sorted_duals(mast_dual_sol)
-    return ReducedCosts(Dict(
-        sp_id => _compute_sp_reduced_costs(
-            ws, mast_dual_sol, sorted_duals, sp_id; zero_cost=true
-        )
-        for sp_id in subproblem_ids(ws.decomp)
-    ))
-end
+"""
+    update_reduced_costs!(ws, phase, red_costs)
 
+Replace the objective of each pricing subproblem by `Σⱼ rc(zⱼ)·zⱼ`.
+
+A custom pricer receives its reduced costs through this single call, so it
+implements `MOI.set` for `MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}`.
+"""
 function update_reduced_costs!(ws::ColGenWorkspace, ::CGPhase, red_costs::ReducedCosts)
     for (sp_id, sp_rc) in red_costs.values
-        spm = sp_model(ws.decomp, sp_id)
-        for (var_index, rc_value) in sp_rc
-            MOI.modify(
-                spm,
-                MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
-                MOI.ScalarCoefficientChange(var_index, rc_value)
-            )
-        end
+        # One `MOI.modify` per variable would search the whole objective each time.
+        terms = [MOI.ScalarAffineTerm(rc_value, var) for (var, rc_value) in sp_rc]
+        MOI.set(
+            sp_model(ws.decomp, sp_id),
+            MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
+            MOI.ScalarAffineFunction(terms, 0.0)
+        )
     end
     return nothing
 end

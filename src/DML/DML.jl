@@ -14,6 +14,7 @@ module DML
 using JuMP
 using MathOptInterface
 const MOI = MathOptInterface
+import HiGHS
 using ..Reformulation
 
 include("annotations.jl")

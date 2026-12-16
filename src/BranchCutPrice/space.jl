@@ -69,6 +69,7 @@ mutable struct BranchCutPriceWorkspace{Ws,B,S<:Union{Nothing,AbstractCutSeparato
     log_level::Int
     strategy::Any
     dot_file::Union{Nothing,String}
+    primal_heuristic::Union{Nothing,Function}
 end
 
 """
@@ -79,7 +80,8 @@ and a [`BranchCutPriceConfig`](@ref). Internally constructs a
 `ColGenWorkspace` from `config.colgen` (optionally wrapped in a
 `ColGenLoggerWorkspace` when `config.cg_log_level > 0`), wires the
 branching logger context based on `config.log_level`, and registers
-domain/cut trackers on the master.
+domain/cut trackers on the master. The columns of `config.initial_solution`
+are added to the master, and it becomes the incumbent.
 """
 function BranchCutPriceWorkspace(decomp, config::BranchCutPriceConfig)
     inner = ColGen.ColGenWorkspace(decomp, config.colgen)
@@ -100,7 +102,7 @@ function BranchCutPriceWorkspace(decomp, config::BranchCutPriceConfig)
     cut_tracker = MathOptState.LocalCutTracker()
     cut_helper = MathOptState.transform_model!(cut_tracker, master)
 
-    return BranchCutPriceWorkspace(
+    space = BranchCutPriceWorkspace(
         cg_ws, master, domain_helper,
         cut_tracker, cut_helper,
         Dict{Int,Any}(),
@@ -123,8 +125,13 @@ function BranchCutPriceWorkspace(decomp, config::BranchCutPriceConfig)
         effective_strategy,
         config.log_level,
         config.strategy,
-        config.dot_file
+        config.dot_file,
+        config.primal_heuristic
     )
+    if !isnothing(config.initial_solution)
+        _add_external_solution!(space, config.initial_solution)
+    end
+    return space
 end
 
 # Default: leave the strategy as-is. Specialized below for strategies

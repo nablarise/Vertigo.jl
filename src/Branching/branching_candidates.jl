@@ -19,7 +19,7 @@ end
     find_fractional_variables(ws, primal_values; tol=1e-6)
 
 Project master LP solution to original-variable space and return
-all fractional variables as `BranchingCandidate`s, sorted by
+all fractional integer variables as `BranchingCandidate`s, sorted by
 fractionality descending (most fractional first).
 """
 function find_fractional_variables(
@@ -27,11 +27,7 @@ function find_fractional_variables(
     primal_values::Dict{MOI.VariableIndex,Float64};
     tol::Float64 = 1e-6
 )
-    decomp = bp_decomp(ws)
-    pool = bp_pool(ws)
-    x_values = project_to_original(
-        decomp, pool, v -> get(primal_values, v, 0.0)
-    )
+    x_values = _integer_original_values(ws, primal_values)
 
     candidates = BranchingCandidate[]
     for (orig_var, x_val) in x_values

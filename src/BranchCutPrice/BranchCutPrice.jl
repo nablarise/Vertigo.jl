@@ -27,6 +27,7 @@ include("space.jl")
 include("cut_separation.jl")
 include("evaluator.jl")
 include("rmp_heuristic.jl")
+include("external_solution.jl")
 include("dot_logger.jl")
 
 export BPEvaluator, BPOutput

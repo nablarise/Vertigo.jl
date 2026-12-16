@@ -7,6 +7,7 @@ module ColGen
 using JuMP
 using MathOptInterface
 const MOI = MathOptInterface
+import HiGHS
 using Printf
 
 using ..Reformulation
@@ -32,6 +33,9 @@ include("helpers.jl")
 
 # ── Configuration ────────────────────────────────────────────────────────────
 include("config.jl")
+
+# ── Solver parameters ─────────────────────────────────────────────────────────
+include("solver_parameters.jl")
 
 # ── Context and phase/stage control ───────────────────────────────────────────
 include("context.jl")

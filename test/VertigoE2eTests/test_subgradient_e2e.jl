@@ -40,6 +40,40 @@ function test_subgradient_reaches_master_lp_value()
     end
 end
 
+# Two machines of capacity 6, each with a setup variable of cost 2. A machine
+# holds at most two tasks, so any column covers at most two of the four tasks:
+# the master LP uses at least two columns, for a setup cost of 4. The cheapest
+# assignment costs 3 + 2 + 4 + 3 = 12, and tasks {1, 3} and {2, 4} reach it.
+function test_subgradient_setup_variable()
+    cost = [3 5 4 6; 4 2 7 3]
+    weight = [2 3 2 3; 3 2 3 2]
+    for smoothing_alpha in (0.0, 0.5)
+        @testset "[subgradient] setup variables, smoothing $smoothing_alpha" begin
+            model = Model(HiGHS.Optimizer)
+            set_silent(model)
+            @variable(model, x[k in 1:2, t in 1:4], Bin)
+            @variable(model, u[k in 1:2], Bin)
+            @constraint(model, assign[t in 1:4], x[1, t] + x[2, t] == 1)
+            @constraint(model, knapsack[k in 1:2],
+                sum(weight[k, t] * x[k, t] for t in 1:4) <= 6 * u[k])
+            @objective(model, Min, sum(cost .* x) + 2 * sum(u))
+            decomp, _ = @dantzig_wolfe model begin
+                x[k, _] => subproblem(k)
+                u[k] => setup(k)
+                assign[_] => master()
+                knapsack[k] => subproblem(k)
+            end
+            output, ws = _run_with_subgradient(
+                ColGenWorkspace(decomp, ColGenConfig()), smoothing_alpha
+            )
+            @test output.status == optimal
+            @test output.master_lp_obj ≈ 16.0 atol=1e-4
+            @test output.incumbent_dual_bound ≈ 16.0 atol=1e-4
+            @test ws.subgradient.best_value <= 16.0 + 1e-6
+        end
+    end
+end
+
 function test_subgradient_infeasible()
     @testset "[subgradient] infeasible master" begin
         output, _ = _run_with_subgradient(build_gap_context(gap_infeasible_master()), 0.0)
@@ -81,6 +115,7 @@ end
 
 function test_subgradient_e2e()
     test_subgradient_reaches_master_lp_value()
+    test_subgradient_setup_variable()
     test_subgradient_infeasible()
     test_subgradient_prunes_on_ip_bound()
     test_subgradient_branch_and_price()

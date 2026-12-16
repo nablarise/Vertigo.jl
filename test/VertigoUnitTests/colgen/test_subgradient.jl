@@ -2,8 +2,8 @@
 # Author: Guillaume Marques <guillaume@nablarise.com>
 # SPDX-License-Identifier: MIT
 
-using Vertigo.ColGen: SubgradientPhase, column_reduced_cost,
-    _project_dual, _subgradient, _step_subgradient!
+using Vertigo.ColGen: SubgradientPhase, insert_columns!, set_best_solution!,
+    set_of_columns, _project_dual, _step_subgradient!
 
 function test_subgradient_project_dual()
     # (row kind, sense, value, expected): the sign rules of a minimization,
@@ -49,13 +49,14 @@ function test_subgradient_step()
         duals = Vertigo.ColGen._subgradient_master_result(
             Vertigo.ColGen.get_master(ws), ws
         ).dual_sol
-        @test column_reduced_cost(ws, phase, column, duals) ≈ -1.0 atol=1e-10
-        slack = _subgradient(ws)
-        @test slack[task1] ≈ 0.0 atol=1e-10
-        @test slack[task2] ≈ 1.0 atol=1e-10
+        columns = set_of_columns(ws)
+        set_best_solution!(columns, sp_id, column)
+        insert_columns!(ws, phase, columns)
 
         # Guessed gap 20%: target 8 * 1.2 = 9.6, step (9.6 - 8) / 1 = 1.6.
-        _step_subgradient!(ws, 8.0)
+        _step_subgradient!(ws, phase, duals, 8.0)
+        @test state.direction[task1] ≈ 0.0 atol=1e-10
+        @test state.direction[task2] ≈ 1.0 atol=1e-10
         @test state.best_value ≈ 8.0 atol=1e-10
         @test state.duals[task1] ≈ 4.0 atol=1e-10
         @test state.duals[task2] ≈ 6.6 atol=1e-10

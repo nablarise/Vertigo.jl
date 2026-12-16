@@ -7,8 +7,8 @@
 #
 # The dual values maximize the Lagrangian bound by deflected subgradient steps
 # instead of coming from the master LP, which is never solved in this phase. The
-# convexity duals stay at 0: the bound already counts each subproblem with its
-# multiplicity.
+# convexity duals stay at 0, except for a subproblem with a setup variable: the
+# bound already counts each subproblem with its multiplicity.
 # ────────────────────────────────────────────────────────────────────────────────────────
 
 # First guess of the distance from the best bound to the optimum, and the one
@@ -93,22 +93,14 @@ function _initial_duals(ws::ColGenWorkspace)
     return Dict(row => sense * value for (row, value) in price)
 end
 
-function _row_rhs(model, row::TaggedCI)
-    return with_typed_ci(ci -> _rhs(MOI.get(model, MOI.ConstraintSet(), ci)), row)
-end
-
 function setup_reformulation!(ws::ColGenWorkspace, ::SubgradientPhase)
     _check_bounded_lagrangian(ws.decomp)
     state = ws.subgradient
-    model = master_model(ws.decomp)
     sense = _sense(ws)
 
-    rows = TaggedCI[row for (row, _) in coupling_constraints(ws.decomp)]
-    append!(rows, (bc.constraint_index for bc in ws.branching_constraints))
-    append!(rows, (cut.constraint_index for cut in ws.robust_cuts))
+    rows = keys(_dualized_rhs(ws))
     start = _initial_duals(ws)
 
-    state.rhs = Dict(row => _row_rhs(model, row) for row in rows)
     state.duals = Dict(row => _project_dual(row, get(start, row, 0.0), sense) for row in rows)
     state.best_duals = copy(state.duals)
     state.best_value = -Inf
@@ -128,7 +120,6 @@ end
 
 function _subgradient_master_result(master, ws::ColGenWorkspace)
     state = ws.subgradient
-    empty!(state.choices)
     duals = copy(state.duals)
     value = _recompute_cost(DualMoiSolution(0.0, duals), moi_master(master))
     return SubgradientMasterResult(
@@ -136,53 +127,24 @@ function _subgradient_master_result(master, ws::ColGenWorkspace)
     )
 end
 
-# The loop only keeps improving columns, but the subgradient also needs the
-# others: a subproblem with a positive lower multiplicity always takes part.
-# This is the one call that sees every solution of the pricing.
-function column_reduced_cost(
-    ws::ColGenWorkspace, phase::SubgradientPhase, sol::PricingPrimalSolution,
-    mast_dual_sol::MasterDualSolution
+# The subgradient reads the best solution of every subproblem, improving or not:
+# one with a positive lower multiplicity always takes part.
+function insert_columns!(
+    ws::ColGenWorkspace, phase::SubgradientPhase, columns::GeneratedColumns
 )
-    rc = sol.solution.obj_value +
-        _objective_cost(phase, subproblem_fixed_cost(ws.decomp, sol.sp_id))
-    sense = _sense(ws)
-    choices = ws.subgradient.choices
-    if !haskey(choices, sol.sp_id) || sense * rc < sense * first(choices[sol.sp_id])
-        choices[sol.sp_id] = (rc, _column_row_coefficients(ws, sol.sp_id, sol.solution))
-    end
-    return rc
-end
-
-# Subgradient of the Lagrangian bound: what each row lacks in its solution.
-function _subgradient(ws::ColGenWorkspace)
-    decomp = ws.decomp
-    state = ws.subgradient
-    sense = _sense(ws)
-    slack = copy(state.rhs)
-    for (sp_id, (rc, coefficients)) in state.choices
-        conv_lb, conv_ub = convexity_bounds(decomp, sp_id)
-        multiplicity = sense * rc < 0 ? conv_ub : conv_lb
-        for (row, coefficient) in coefficients
-            if haskey(slack, row)
-                slack[row] -= multiplicity * coefficient
-            end
-        end
-    end
-    for y in pure_master_variables(decomp)
-        entries = pure_master_coupling_coefficients(decomp, y)
-        rc = pure_master_cost(decomp, y) -
-            sum(e.coefficient * state.duals[e.constraint_id] for e in entries; init=0.0)
-        lb, ub = pure_master_bounds(decomp, y)
-        for entry in entries
-            slack[entry.constraint_id] -= entry.coefficient * (sense * rc > 0 ? lb : ub)
-        end
-    end
-    return slack
+    ws.subgradient.oracle_sols = Dict(
+        sp_id => pricing_sol.solution
+        for (sp_id, pricing_sol) in columns.best_solutions
+    )
+    return invoke(
+        insert_columns!, Tuple{ColGenWorkspace,CGPhase,GeneratedColumns},
+        ws, phase, columns
+    )
 end
 
 # Update the best bound and the guessed gap, then move the duals. Values are
 # multiplied by the sense: the bound always increases.
-function _step_subgradient!(ws::ColGenWorkspace, dual_bound)
+function _step_subgradient!(ws::ColGenWorkspace, phase, dual_sol, dual_bound)
     state = ws.subgradient
     sense = _sense(ws)
     value = sense * dual_bound
@@ -198,8 +160,8 @@ function _step_subgradient!(ws::ColGenWorkspace, dual_bound)
         target = min(target, sense * ws.ip_primal_bound)
     end
 
-    slack = _subgradient(ws)
-    for (row, missing_activity) in slack
+    subgradient = _lagrangian_subgradient(ws, phase, dual_sol, state.oracle_sols)
+    for (row, missing_activity) in subgradient
         state.direction[row] = missing_activity + SUBGRADIENT_DEFLECTION * state.direction[row]
     end
     if state.stall >= SUBGRADIENT_PATIENCE
@@ -221,11 +183,11 @@ function _step_subgradient!(ws::ColGenWorkspace, dual_bound)
 end
 
 function after_colgen_iteration(
-    ws::ColGenWorkspace, ::SubgradientPhase, ::ExactStage, ::Int64, _stab,
+    ws::ColGenWorkspace, phase::SubgradientPhase, ::ExactStage, ::Int64, _stab,
     output::ColGenIterationOutput, _incumbent_dual_bound, _ip_primal_sol
 )
     if !output.subproblem_infeasible
-        _step_subgradient!(ws, output.dual_bound)
+        _step_subgradient!(ws, phase, output.master_lp_dual_sol, output.dual_bound)
     end
     return nothing
 end
