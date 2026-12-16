@@ -145,6 +145,9 @@ end
 # Update the best bound and the guessed gap, then move the duals. Values are
 # multiplied by the sense: the bound always increases.
 function _step_subgradient!(ws::ColGenWorkspace, phase, dual_sol, dual_bound)
+    if !isfinite(dual_bound)
+        error("The subgradient needs a finite bound from the pricing of every subproblem.")
+    end
     state = ws.subgradient
     sense = _sense(ws)
     value = sense * dual_bound

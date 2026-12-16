@@ -112,7 +112,10 @@ function test_oracle_pricer_answer()
         end
 
         @testset "[oracle_pricer] neither a solution nor a bound, $name" begin
-            @test_throws ArgumentError _price_answer(OracleAnswer([], unknown); sense)
+            result = _price_answer(OracleAnswer([], unknown); sense)
+            @test !result.is_infeasible
+            @test isempty(result.primal_sols)
+            @test result.dual_bound == unknown
         end
     end
 

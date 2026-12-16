@@ -34,10 +34,15 @@ In minimization (swap the infinities in maximization):
 | `solutions` | `bound` | Meaning |
 |---|---|---|
 | some | finite | the bound is proved |
-| some | `-Inf` | no bound is known, for instance after a heuristic |
+| some or none | `-Inf` | no bound is known, for instance after a heuristic |
 | none | finite | nothing worth returning, and the bound proves it |
 | none | `Inf` | the subproblem is infeasible |
-| none | `-Inf` | `ArgumentError`: column generation would stop without a proof |
+
+Without a bound, column generation goes on as long as it finds improving
+columns. It throws when no subproblem gives one, because nothing proves that it
+has converged: a heuristic must then give way to an exact method. The
+subgradient phase (`subgradient_iterations` in `ColGenConfig`) always needs a
+finite bound.
 """
 struct OracleAnswer
     solutions::Vector{Vector{Float64}}
@@ -162,12 +167,6 @@ function optimize_pricing_problem!(
 end
 
 function _pricing_without_solution(sp_id, bound, minimize)
-    if bound == (minimize ? -Inf : Inf)
-        throw(ArgumentError(
-            "The pricer of subproblem $sp_id returned neither a solution nor a " *
-            "bound: column generation cannot tell whether it has converged."
-        ))
-    end
     # The optimum over no solution: the subproblem is infeasible.
     is_infeasible = bound == (minimize ? Inf : -Inf)
     return PricingSolution(is_infeasible, false, bound, bound, PricingPrimalSolution[])
