@@ -55,6 +55,10 @@ function subproblem_variables(d::DWReformulation, sp_id)
     return d.subproblems[sp_id].variables
 end
 
+function subproblem_variable_is_integer(d::DWReformulation, sp_id, sp_var)
+    return sp_var in d.subproblems[sp_id].integer_variables
+end
+
 function subproblem_fixed_cost(d::DWReformulation, sp_id)
     return d.subproblems[sp_id].fixed_cost
 end

@@ -11,6 +11,7 @@ mutable struct DWReformulationBuilder{X}
     minimize::Bool
     sp_variables::Dict{PricingSubproblemId,Vector{_VI}}
     sp_original_costs::Dict{PricingSubproblemId,Dict{_VI,Float64}}
+    sp_integer_variables::Dict{PricingSubproblemId,Set{_VI}}
     sp_coupling_entries::Dict{PricingSubproblemId,Vector{Tuple{_VI,TaggedCI,Float64}}}
     sp_fixed_costs::Dict{PricingSubproblemId,Float64}
     sp_conv_bounds::Dict{PricingSubproblemId,Tuple{Float64,Float64}}
@@ -29,6 +30,7 @@ function DWReformulationBuilder{X}(; minimize::Bool=true) where {X}
         minimize,
         Dict{PricingSubproblemId,Vector{_VI}}(),
         Dict{PricingSubproblemId,Dict{_VI,Float64}}(),
+        Dict{PricingSubproblemId,Set{_VI}}(),
         Dict{PricingSubproblemId,Vector{Tuple{_VI,TaggedCI,Float64}}}(),
         Dict{PricingSubproblemId,Float64}(),
         Dict{PricingSubproblemId,Tuple{Float64,Float64}}(),
@@ -52,18 +54,40 @@ function add_subproblem!(
 ) where {X}
     b.sp_variables[sp_id] = _VI[]
     b.sp_original_costs[sp_id] = Dict{_VI,Float64}()
+    b.sp_integer_variables[sp_id] = Set{_VI}()
     b.sp_coupling_entries[sp_id] = Tuple{_VI,TaggedCI,Float64}[]
     b.sp_fixed_costs[sp_id] = fixed_cost
     b.sp_conv_bounds[sp_id] = (conv_lb, conv_ub)
     return nothing
 end
 
+"""
+    add_sp_variable!(builder, sp_id, sp_var, orig_cost, is_integer=true)
+
+Add variable `sp_var` to subproblem `sp_id`, with its cost in the original
+objective.
+
+Pass `is_integer=false` for a continuous variable: branch-and-price never
+branches on it, and accepts a solution in which it is fractional.
+
+Branch-and-price may accept the weighted average of several columns of a
+subproblem as a solution, when every integer variable is integral in that
+average. The average must then satisfy the subproblem. This always holds when
+the constraints are linear, or when all the declared variables are binary.
+
+It can fail otherwise. Example: a subproblem packs circles in a square. If
+the positions are declared, averaging two packings can make circles overlap.
+Declare only which circles are packed, and keep the positions in the pricer.
+"""
 function add_sp_variable!(
     b::DWReformulationBuilder, sp_id::PricingSubproblemId,
-    sp_var::_VI, orig_cost::Float64
+    sp_var::_VI, orig_cost::Float64, is_integer::Bool=true
 )
     push!(b.sp_variables[sp_id], sp_var)
     b.sp_original_costs[sp_id][sp_var] = orig_cost
+    if is_integer
+        push!(b.sp_integer_variables[sp_id], sp_var)
+    end
     return nothing
 end
 
@@ -201,7 +225,8 @@ function build(b::DWReformulationBuilder{X}) where {X}
         end
 
         subproblems[sp_id] = SubproblemData(
-            variables, original_costs, coupling_coeffs,
+            variables, original_costs, b.sp_integer_variables[sp_id],
+            coupling_coeffs,
             fixed_cost, conv_lb, conv_ub, setup_variable
         )
     end
