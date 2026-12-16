@@ -14,7 +14,7 @@
 # First guess of the distance from the best bound to the optimum, and the one
 # under which the bound no longer moves, relative to the bound.
 const SUBGRADIENT_INITIAL_GAP = 0.2
-const SUBGRADIENT_FINAL_GAP = 1e-4
+const SUBGRADIENT_FINAL_GAP = 1e-6
 # Iterations without progress before the guess shrinks, and by how much.
 const SUBGRADIENT_PATIENCE = 10
 const SUBGRADIENT_SHRINK = 0.5
