@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Nablarise. All rights reserved.
+# Copyright (c) 2026 Nablarise. All rights reserved.
 # Author: Guillaume Marques <guillaume@nablarise.com>
 # SPDX-License-Identifier: MIT
 
