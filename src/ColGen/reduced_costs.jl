@@ -100,12 +100,12 @@ end
 # Hot path: both dual containers are built once, shared across subproblems.
 function _compute_sp_reduced_costs(
     ws::ColGenWorkspace, sorted_duals::SortedDualVector,
-    original_var_duals::Dict, sp_id; zero_cost=false
+    original_var_duals::Dict, sp_id; ignore_original_cost=false
 )
     decomp = ws.decomp
     sp_rc = Dict{MOI.VariableIndex,Float64}()
     for sp_var in subproblem_variables(decomp, sp_id)
-        rc = zero_cost ? 0.0 : original_cost(decomp, sp_id, sp_var)
+        rc = ignore_original_cost ? 0.0 : original_cost(decomp, sp_id, sp_var)
         rc -= _merge_dual_contrib(
             coupling_coefficients(decomp, sp_id, sp_var), sorted_duals
         )
@@ -122,11 +122,11 @@ end
 # Fallback: builds the dual containers per call (used by dw_stabilization.jl).
 function _compute_sp_reduced_costs(
     ws::ColGenWorkspace, mast_dual_sol::MasterDualSolution, sp_id;
-    zero_cost=false
+    ignore_original_cost=false
 )
     return _compute_sp_reduced_costs(
         ws, _build_sorted_duals(mast_dual_sol), _original_var_duals(ws, mast_dual_sol),
-        sp_id; zero_cost=zero_cost
+        sp_id; ignore_original_cost=ignore_original_cost
     )
 end
 
@@ -151,7 +151,7 @@ function compute_reduced_costs!(
     original_var_duals = _original_var_duals(ws, mast_dual_sol)
     return ReducedCosts(Dict(
         sp_id => _compute_sp_reduced_costs(
-            ws, sorted_duals, original_var_duals, sp_id; zero_cost=true
+            ws, sorted_duals, original_var_duals, sp_id; ignore_original_cost=true
         )
         for sp_id in subproblem_ids(ws.decomp)
     ))
