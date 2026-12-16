@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 using Vertigo.ColGen: get_master, _compute_sp_reduced_costs, _insert_column!,
-    setup_stabilization!, check_misprice, column_reduced_cost,
-    compute_dual_bound, PricingPrimalSolution, GeneratedColumns,
+    setup_stabilization!, update_stabilization_after_master_optim!,
+    check_misprice, column_reduced_cost, compute_dual_bound,
+    _lagrangian_subgradient, PricingPrimalSolution, GeneratedColumns,
     MasterDualSolution, DualMoiSolution, Phase1, Phase2
 using Vertigo.Reformulation: _SpSolution
 
@@ -133,10 +134,25 @@ function test_setup_variable_dual_bound()
     end
 end
 
+function test_setup_variable_lagrangian_subgradient()
+    @testset "[setup_variable] its convexity rows are in the subgradient" begin
+        ws, sp_id, y, z, rows, dual_sol = _setup_variable_instance()
+        # Subproblem optimum y = z1 = z2 = 1, of value -4 at `dual_sol`: used
+        # at its upper multiplicity, 2.
+        sol = _SpSolution(sp_id, -4.0, [(y, 1.0), (z[1], 1.0), (z[2], 1.0)])
+        g = _lagrangian_subgradient(ws, Phase2(), dual_sol, Dict(sp_id => sol))
+        # By hand, rhs - 2 × coefficient: 1 - 2 × 2, 1 - 2 × 1, 2 - 2 × 1.
+        @test g[rows.cover] ≈ -3.0 atol = 1e-10
+        @test g[rows.conv_lb] ≈ -1.0 atol = 1e-10
+        @test g[rows.conv_ub] ≈ 0.0 atol = 1e-10
+    end
+end
+
 function test_setup_variable_misprice()
     @testset "[setup_variable] check_misprice does not count ν twice" begin
         ws, sp_id, y, z, _, dual_sol = _setup_variable_instance(smoothing_alpha = 0.5)
         stab = setup_stabilization!(ws, nothing)
+        update_stabilization_after_master_optim!(stab, Phase2(), dual_sol)
         # Reduced cost of y = z1 = 1 at the dual solution, by hand: 3 - 3.5.
         # It improves, so there is no misprice. Counting ν once more would
         # give -0.5 - 1 + 3 = 1.5, which does not improve.
@@ -177,5 +193,6 @@ function test_setup_variable_e2e()
     test_setup_variable_column_reduced_cost()
     test_setup_variable_column_insertion()
     test_setup_variable_dual_bound()
+    test_setup_variable_lagrangian_subgradient()
     test_setup_variable_misprice()
 end
