@@ -68,8 +68,16 @@ Add variable `sp_var` to subproblem `sp_id`, with its cost in the original
 objective.
 
 Pass `is_integer=false` for a continuous variable: branch-and-price never
-branches on it, and accepts a solution in which it is fractional. Apart from
-the integrality of its variables, the subproblem must be linear.
+branches on it, and accepts a solution in which it is fractional.
+
+Branch-and-price may accept the weighted average of several columns of a
+subproblem as a solution, when every integer variable is integral in that
+average. The average must then satisfy the subproblem. This always holds when
+the constraints are linear, or when all the declared variables are binary.
+
+It can fail otherwise. Example: a subproblem packs circles in a square. If
+the positions are declared, averaging two packings can make circles overlap.
+Declare only which circles are packed, and keep the positions in the pricer.
 """
 function add_sp_variable!(
     b::DWReformulationBuilder, sp_id::PricingSubproblemId,
