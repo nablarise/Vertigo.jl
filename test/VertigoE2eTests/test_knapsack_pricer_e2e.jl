@@ -4,7 +4,7 @@
 
 function _use_knapsack_pricers!(decomp)
     for sp_id in subproblem_ids(decomp)
-        sp_models(decomp)[sp_id] = KnapsackPricer(decomp, sp_id)
+        set_pricer!(decomp, sp_id, KnapsackPricer(decomp, sp_id))
     end
     return decomp
 end

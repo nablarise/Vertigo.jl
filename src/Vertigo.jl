@@ -12,7 +12,7 @@ using .Reformulation
 include("ColGen/ColGen.jl")
 using .ColGen
 
-# ── Ready-made pricers ────────────────────────────────────────────────────────
+# ── Pricers ───────────────────────────────────────────────────────────────────
 include("Pricers/Pricers.jl")
 using .Pricers
 
@@ -65,7 +65,8 @@ export ColGenStatus, optimal, master_infeasible, subproblem_infeasible, iteratio
 export WentgesSmoothing, NoStabilization
 
 # Pricers
-export KnapsackPricer
+export set_pricer!, KnapsackPricer
+export OracleQuery, OracleAnswer
 
 # Decomposition interface query functions
 export subproblem_ids, subproblem_variables, subproblem_fixed_cost, convexity_bounds

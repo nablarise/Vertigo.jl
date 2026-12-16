@@ -116,11 +116,11 @@ Exact pricer of a subproblem that is a 0-1 knapsack, by dynamic programming.
 
 The knapsack is read from the subproblem model: binary variables and one `≤`
 row, with non-negative integer weights. Anything else throws an
-`ArgumentError`. Put the pricer in the place of the model to use it:
+`ArgumentError`. Use it with [`set_pricer!`](@ref):
 
 ```julia
 for sp_id in subproblem_ids(decomp)
-    sp_models(decomp)[sp_id] = KnapsackPricer(decomp, sp_id)
+    set_pricer!(decomp, sp_id, KnapsackPricer(decomp, sp_id))
 end
 ```
 """

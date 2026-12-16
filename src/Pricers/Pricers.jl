@@ -5,9 +5,11 @@
 """
     Pricers
 
-Ready-made pricers for common subproblems. A pricer takes the place of the
-subproblem model in `sp_models(decomp)`: column generation writes the reduced
-costs into it with `MOI.set` and calls it instead of the solver.
+Pricers that replace the solver on a subproblem: ready-made ones for common
+subproblems, and the user's own functions. A pricer set with
+[`set_pricer!`](@ref) takes the place of the subproblem model: column
+generation writes the reduced costs into it with `MOI.set` and calls it
+instead of the solver.
 """
 module Pricers
 
@@ -28,8 +30,27 @@ function _write_costs!(pricer, objective)
     return nothing
 end
 
-include("knapsack.jl")
+"""
+    set_pricer!(decomp, sp_id, pricer)
 
+Price the subproblem `sp_id` with `pricer`, such as a [`KnapsackPricer`](@ref),
+instead of its model.
+
+Throws an `ArgumentError` if `decomp` has no subproblem `sp_id`.
+"""
+function set_pricer!(decomp::AbstractDecomposition, sp_id::PricingSubproblemId, pricer)
+    if !(sp_id in subproblem_ids(decomp))
+        throw(ArgumentError("set_pricer!: the decomposition has no subproblem $sp_id."))
+    end
+    sp_models(decomp)[sp_id] = pricer
+    return nothing
+end
+
+include("knapsack.jl")
+include("oracle.jl")
+
+export set_pricer!
 export KnapsackPricer
+export OracleQuery, OracleAnswer
 
 end # module Pricers
