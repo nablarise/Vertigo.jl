@@ -309,6 +309,7 @@ end
 
 function setup_reformulation!(ws::ColGenWorkspace, phase::Phase0)
     model = master_model(ws.decomp)
+    _choose_simplex_from_basis!(model)
     # Artificial variables left by a previous run are replaced, not stacked.
     _remove_artificial_vars!(ws)
     sense = is_minimization(ws.decomp) ? 1 : -1

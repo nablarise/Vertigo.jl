@@ -4,7 +4,7 @@
 
 function test_branch_and_price()
     @testset "[branch_and_price] branch after pricing adds a column on the last iteration (#73)" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         # The root LP is fractional. Stop CG immediately after pricing so
         # the master contains columns absent from the last LP solution.
         config = BranchCutPriceConfig(

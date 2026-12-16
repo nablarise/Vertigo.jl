@@ -44,6 +44,19 @@ function random_gap_instance(n_machines, n_tasks; seed=42)
     return GAPInstance(n_machines, n_tasks, cost, weight, capacity)
 end
 
+"""
+    fractional_root_gap_instance() -> GAPInstance
+
+A GAP instance whose root master LP only has fractional optimal solutions: its
+value is 22.5 while every cost is an integer. The integer optimum is 23. Both
+come from an LP and an IP over all the feasible columns, listed exhaustively.
+"""
+function fractional_root_gap_instance()
+    cost = [7.0 4 8 2 6; 4 9 6 3 4]
+    weight = [2.0 1 2 5 2; 1 3 5 4 4]
+    return GAPInstance(2, 5, cost, weight, [6.0, 9.0])
+end
+
 # ────────────────────────────────────────────────────────────────────────────────────────
 # Build ColGenWorkspace for a GAP instance
 # ────────────────────────────────────────────────────────────────────────────────────────
