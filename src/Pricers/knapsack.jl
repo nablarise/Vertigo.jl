@@ -130,7 +130,6 @@ struct KnapsackPricer
     weights::Vector{Int}
     capacity::Int
     costs::Vector{Float64}                   # current reduced costs
-    constant::Float64                        # of the subproblem objective
 end
 
 function KnapsackPricer(decomp, sp_id)
@@ -144,10 +143,9 @@ function KnapsackPricer(decomp, sp_id)
         ))
     end
     weights, capacity = row
-    objective = MOI.get(model, MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}())
     return KnapsackPricer(
         variables, Dict(var => i for (i, var) in enumerate(variables)),
-        weights, capacity, zeros(length(variables)), objective.constant
+        weights, capacity, zeros(length(variables))
     )
 end
 
@@ -180,12 +178,11 @@ function _knapsack_row(model, variables)
     return weights, floor(Int, min(capacity, sum(weights)))
 end
 
-function MOI.modify(
+function MOI.set(
     pricer::KnapsackPricer, ::MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}},
-    change::MOI.ScalarCoefficientChange{Float64}
+    objective::MOI.ScalarAffineFunction{Float64}
 )
-    pricer.costs[pricer.position[change.variable]] = change.new_coefficient
-    return nothing
+    return _write_costs!(pricer, objective)
 end
 
 function get_pricing_subprob_optimizer(::ExactStage, sp::PricingSubproblem{KnapsackPricer})
@@ -199,7 +196,7 @@ function optimize_pricing_problem!(
     sense = is_minimization(ws) ? -1.0 : 1.0
     profit, items = solve_knapsack(sense .* pricer.costs, pricer.weights, pricer.capacity)
 
-    value = pricer.constant + sense * profit
+    value = sense * profit
     entries = [(pricer.variables[i], 1.0) for i in items]
     sol = PricingPrimalSolution(sp_id, _SpSolution(sp_id, value, entries))
     return PricingSolution(false, false, value, value, [sol])

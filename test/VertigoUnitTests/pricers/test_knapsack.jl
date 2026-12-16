@@ -95,7 +95,8 @@ function test_knapsack_pricer_construction()
         pricer = KnapsackPricer(decomp, PricingSubproblemId(1))
         attribute = MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}()
         second = pricer.variables[2]
-        MOI.modify(pricer, attribute, MOI.ScalarCoefficientChange(second, -4.0))
+        terms = [MOI.ScalarAffineTerm(-4.0, second)]
+        MOI.set(pricer, attribute, MOI.ScalarAffineFunction(terms, 0.0))
         @test pricer.costs == [0.0, -4.0, 0.0]
     end
 
