@@ -80,7 +80,7 @@ function test_setup_variable_reduced_costs()
     end
     @testset "[setup_variable] its reduced cost pays the convexity duals" begin
         ws, sp_id, y, z, _, dual_sol = _setup_variable_instance()
-        rc = _compute_sp_reduced_costs(ws, dual_sol, sp_id)
+        rc = _compute_sp_reduced_costs(ws, Phase2(), dual_sol, sp_id)
         # By hand: 1 - ν_lb - ν_ub = 1 - 1 + 3.
         @test rc[y] ≈ 3.0 atol = 1e-10
         # By hand: 1 - π_cover, with no convexity dual.
