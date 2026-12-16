@@ -44,13 +44,16 @@ function is_master_integral(mast_primal_sol, ws::ColGenWorkspace)
             return false
         end
     end
-    return _is_pure_master_integral(vars, ws.decomp)
+    return _are_pure_master_variables_integral(vars, ws.decomp)
 end
 
-function _is_pure_master_integral(vars, decomp)
+function _are_pure_master_variables_integral(
+    variable_values::Dict{MOI.VariableIndex,Float64},
+    decomp
+)
     return all(pure_master_variables(decomp)) do pmv
         !pure_master_is_integer(decomp, pmv) ||
-            _is_integral(get(vars, pmv.id, 0.0))
+            _is_integral(get(variable_values, pmv.id, 0.0))
     end
 end
 
@@ -82,7 +85,7 @@ function _is_projection_integral(mast_primal_sol, ws)
     end
     return all(n -> _is_integral(n) && n < 1.5, values(copies)) &&
         all(_is_integral, values(integer_values)) &&
-        _is_pure_master_integral(vars, decomp)
+        _are_pure_master_variables_integral(vars, decomp)
 end
 
 _is_integral(val) = abs(val - round(val)) <= INTEGRALITY_TOL
