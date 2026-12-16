@@ -65,7 +65,7 @@ end
 
 function test_branching_constraint_add_remove()
     @testset "[branching_constraint] add and remove" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         ws = build_gap_context(inst)
         run_column_generation(ws)
 
@@ -101,7 +101,7 @@ end
 
 function test_run_sb_probe_returns_dual_bounds()
     @testset "[run_sb_probe] returns dual bounds" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         decomp = build_gap_decomp(inst)
         space = BranchCutPriceWorkspace(
             decomp, BranchCutPriceConfig(node_limit=1)
@@ -130,7 +130,7 @@ end
 
 function test_run_sb_probe_restores_state()
     @testset "[run_sb_probe] restores context state" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         decomp = build_gap_decomp(inst)
         space = BranchCutPriceWorkspace(
             decomp, BranchCutPriceConfig(node_limit=1)
@@ -179,14 +179,14 @@ function test_multi_phase_sb_e2e()
             )
         )
         output = run_branch_and_price(bcp_ws)
-        @test output.status in (:optimal, :node_limit)
+        @test output.status in (Vertigo.OPTIMAL, Vertigo.NODE_LIMIT)
         @test !isnothing(output.incumbent)
     end
 end
 
 function test_multi_phase_sb_selects_variable()
     @testset "[MultiPhaseStrongBranching] selects branching variable" begin
-        inst = random_gap_instance(2, 5; seed=10)
+        inst = fractional_root_gap_instance()
         decomp = build_gap_decomp(inst)
         sb = MultiPhaseStrongBranching(
             max_candidates=5,

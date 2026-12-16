@@ -255,6 +255,135 @@ function test_ip_project_objective_constant()
 end
 
 # ────────────────────────────────────────────────────────────────────────────────────────
+# _project_if_integral with fractional columns (#159)
+# ────────────────────────────────────────────────────────────────────────────────────────
+
+# One subproblem with an integer variable z1 and a continuous variable z2, and
+# one column per entry of `plans`, a tuple (z1, z2, cost).
+function _mixed_integer_columns_context(plans)
+    sp_id = PricingSubproblemId(1)
+    z1, z2 = MOI.VariableIndex.((1, 2))
+    builder = DWReformulationBuilder{Int}(minimize=true)
+    add_subproblem!(builder, sp_id, 0.0, 0.0, 2.0)
+    add_sp_variable!(builder, sp_id, z1, 1.0, true)
+    add_sp_variable!(builder, sp_id, z2, 1.0, false)
+    decomp = build(builder)
+    master = MOI.Utilities.Model{Float64}()
+    MOI.set(
+        master, MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}}(),
+        MOI.ScalarAffineFunction(MOI.ScalarAffineTerm{Float64}[], 0.0)
+    )
+    set_models!(
+        decomp, master, Dict{PricingSubproblemId,Any}(),
+        Dict{PricingSubproblemId,TaggedCI}(), Dict{PricingSubproblemId,TaggedCI}()
+    )
+    ws = ColGenWorkspace(decomp, ColumnPool(),
+        Dict{TaggedCI,Tuple{MOI.VariableIndex,MOI.VariableIndex}}(),
+        Dict{TaggedCI,MOI.VariableIndex}(),
+        Dict{TaggedCI,MOI.VariableIndex}(),
+        ColGenConfig()
+    )
+    col_vars = MOI.VariableIndex.(800 .+ eachindex(plans))
+    for (col_var, (v1, v2, cost)) in zip(col_vars, plans)
+        sol = Vertigo.Reformulation._SpSolution(sp_id, cost, [(z1, v1), (z2, v2)])
+        record_column!(ws.pool, col_var, sp_id, sol, cost)
+    end
+    return ws, col_vars
+end
+
+function test_ip_project_fractional_columns()
+    @testset "[ip_management] _project_if_integral columns that average to a solution" begin
+        ws, (a, b) = _mixed_integer_columns_context([(1.0, 2.0, 10.0), (1.0, 6.0, 20.0)])
+        sol = _make_primal_sol(Dict(a => 0.25, b => 0.75))
+        result, _ = Vertigo.ColGen._project_if_integral(sol, ws)
+        @test !isnothing(result)
+        # 0.25 * 10 + 0.75 * 20
+        @test result.obj_value ≈ 17.5 atol=1e-10
+        @test isempty(result.non_zero_integral)
+        @test Set(result.non_zero_continuous) == Set([(a, 0.25), (b, 0.75)])
+        @test !Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+
+    @testset "[ip_management] _project_if_integral rejects $name" for (name, plans, λ) in (
+        # z1 = 0.5 * 1
+        ("a fractional integer variable", [(1.0, 2.0, 1.0), (0.0, 6.0, 1.0)], (0.5, 0.5)),
+        # z1 = 0.5 * 2 = 1, with half a copy
+        ("a fractional number of copies", [(2.0, 2.0, 1.0)], (0.5,)),
+        # z1 = 0.5 * 1 + 0.5 * 1 + 1 * 1 = 2, split between two copies
+        ("two copies", [(1.0, 2.0, 1.0), (1.0, 6.0, 1.0), (1.0, 4.0, 1.0)], (0.5, 0.5, 1.0)),
+    )
+        ws, col_vars = _mixed_integer_columns_context(plans)
+        sol = _make_primal_sol(Dict(zip(col_vars, λ)))
+        result, _ = Vertigo.ColGen._project_if_integral(sol, ws)
+        @test isnothing(result)
+    end
+
+    @testset "[ip_management] _project_if_integral rejects averaged columns with a fractional pure master" begin
+        ws, (a, b) = _mixed_integer_columns_context([(1.0, 2.0, 10.0), (1.0, 6.0, 20.0)])
+        y = _add_test_pure_master_var!(ws, 810, 1.0, true)
+        sol = _make_primal_sol(Dict(a => 0.25, b => 0.75, y => 0.5))
+        result, _ = Vertigo.ColGen._project_if_integral(sol, ws)
+        @test isnothing(result)
+    end
+end
+
+# ────────────────────────────────────────────────────────────────────────────────────────
+# is_master_integral
+# ────────────────────────────────────────────────────────────────────────────────────────
+
+# One machine, one task; values set by hand, no solver.
+function _one_task_context()
+    return build_gap_context(
+        GAPInstance(1, 1, fill(1.0, 1, 1), fill(1.0, 1, 1), [1.0])
+    )
+end
+
+function test_ip_is_master_integral()
+    @testset "[ip_management] is_master_integral integral columns and pure master" begin
+        ws = _one_task_context()
+        mv = _add_test_column!(ws, 750, 1, 5.0)
+        y = _add_test_pure_master_var!(ws, 751, 3.0, true)
+        sol = _make_primal_sol(Dict{MOI.VariableIndex,Float64}(mv => 1.0, y => 2.0))
+        @test Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+
+    @testset "[ip_management] is_master_integral fractional column" begin
+        ws = _one_task_context()
+        mv1 = _add_test_column!(ws, 752, 1, 5.0)
+        mv2 = _add_test_column!(ws, 753, 1, 4.0)
+        sol = _make_primal_sol(Dict{MOI.VariableIndex,Float64}(mv1 => 0.5, mv2 => 0.5))
+        @test !Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+
+    @testset "[ip_management] is_master_integral fractional integer pure master" begin
+        ws = _one_task_context()
+        mv = _add_test_column!(ws, 754, 1, 5.0)
+        y = _add_test_pure_master_var!(ws, 755, 3.0, true)
+        sol = _make_primal_sol(Dict{MOI.VariableIndex,Float64}(mv => 1.0, y => 0.5))
+        @test !Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+
+    @testset "[ip_management] is_master_integral fractional continuous pure master" begin
+        ws = _one_task_context()
+        mv = _add_test_column!(ws, 756, 1, 5.0)
+        y = _add_test_pure_master_var!(ws, 757, 3.0, false)
+        sol = _make_primal_sol(Dict{MOI.VariableIndex,Float64}(mv => 1.0, y => 0.5))
+        @test Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+
+    @testset "[ip_management] is_master_integral nonzero artificial variable" begin
+        ws = _one_task_context()
+        mv = _add_test_column!(ws, 758, 1, 5.0)
+        s_pos = MOI.VariableIndex(759)
+        s_neg = MOI.VariableIndex(760)
+        fake_ci = TaggedCI(MOI.ConstraintIndex{MOI.ScalarAffineFunction{Float64},MOI.EqualTo{Float64}}(87))
+        ws.eq_art_vars[fake_ci] = (s_pos, s_neg)
+        sol = _make_primal_sol(Dict{MOI.VariableIndex,Float64}(mv => 1.0, s_pos => 1.0))
+        @test !Vertigo.ColGen.is_master_integral(sol, ws)
+    end
+end
+
+# ────────────────────────────────────────────────────────────────────────────────────────
 # _has_artificial_vars_in_solution
 # ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -460,6 +589,8 @@ function test_ip_management()
     test_ip_project_with_continuous_pure_master()
     test_ip_project_mixed_columns_and_pure_master()
     test_ip_project_objective_constant()
+    test_ip_project_fractional_columns()
+    test_ip_is_master_integral()
     test_ip_has_art_eq_active()
     test_ip_has_art_leq_active()
     test_ip_has_art_geq_active()

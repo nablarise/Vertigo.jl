@@ -14,10 +14,12 @@ module DML
 using JuMP
 using MathOptInterface
 const MOI = MathOptInterface
+import HiGHS
 using ..Reformulation
 
 include("annotations.jl")
 include("indexes.jl")
+include("identical.jl")
 include("partition.jl")
 include("models.jl")
 include("bridge.jl")
@@ -25,6 +27,7 @@ include("macro.jl")
 
 export @dantzig_wolfe
 export dantzig_wolfe_decomposition
-export dantzig_wolfe_subproblem, dantzig_wolfe_master
+export dantzig_wolfe_subproblem, dantzig_wolfe_master, dantzig_wolfe_setup
+export identical
 
 end # module DML

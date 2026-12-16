@@ -10,6 +10,7 @@ A Julia framework for branch-cut-and-price.
 - **Tree search** with multiple strategies
 - **Robust cut separation** with user-defined cut callbacks
 - **Restricted master IP heuristic** for finding integer-feasible solutions
+- **External solutions**: start from a known solution (`initial_solution`), or return one during the search (`primal_heuristic`)
 
 Built on [MathOptInterface](https://github.com/jump-dev/MathOptInterface.jl) and [JuMP](https://github.com/jump-dev/JuMP.jl).
 

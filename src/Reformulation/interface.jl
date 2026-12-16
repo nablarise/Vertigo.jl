@@ -13,13 +13,16 @@ function coupling_coefficients end
 # ── M direction (x → z): for propagation ────────────────────────────────────
 function mapped_original_var end
 function mapped_subproblem_var end
+function mapped_pure_master_var end
 function original_variables end
 
 # ── Subproblem queries ────────────────────────────────────────────────────────
 function subproblem_ids end
 function subproblem_variables end
+function subproblem_variable_is_integer end
 function subproblem_fixed_cost end
 function convexity_bounds end
+function has_setup_variable end
 function nb_subproblem_multiplicity end
 
 # ── Pure master variable queries ──────────────────────────────────────────────

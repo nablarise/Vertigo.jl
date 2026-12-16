@@ -13,8 +13,9 @@ maps user-provided subproblem identifiers to `PricingSubproblemId`.
 
 The master and every subproblem get their own instance of `optimizer`, or
 of the optimizer attached to `model` when `optimizer` is `nothing`, and are
-made silent. Parameters set on `model` itself (time limit, threads, raw
-solver parameters) are not carried over.
+made silent. With HiGHS, they also get the parameters set on `model` (time
+limit, threads, raw solver parameters), each applying to a single solve. With
+another solver, or an explicit `optimizer`, these are not carried over.
 
 To give every model the same parameters, pass them with the optimizer:
 
@@ -177,7 +178,8 @@ function dantzig_wolfe_decomposition(
     )
 
     for id in sorted_ids
-        add_subproblem!(builder, sp_id_map[id], 0.0, 1.0, 1.0)
+        lm, um = _multiplicity(id)
+        add_subproblem!(builder, sp_id_map[id], 0.0, lm, um)
     end
 
     # Collect original objective coefficients
@@ -194,7 +196,9 @@ function dantzig_wolfe_decomposition(
                 reform_var = var_mapping[orig_var]
                 moi_idx = JuMP.index(reform_var)
                 cost = get(orig_costs, orig_var, 0.0)
-                add_sp_variable!(builder, sp_id, moi_idx, cost)
+                is_int = JuMP.is_integer(reform_var) ||
+                    JuMP.is_binary(reform_var)
+                add_sp_variable!(builder, sp_id, moi_idx, cost, is_int)
                 add_mapping!(builder, orig_var, sp_id, moi_idx)
             end
         end
@@ -214,19 +218,29 @@ function dantzig_wolfe_decomposition(
         orig_costs
     )
 
-    decomp = build(builder)
-
-    # Add convexity constraints to master
+    # Add convexity constraints to master, before the build: a setup
+    # variable has coupling coefficients in them.
+    setup_vars = _setup_variables(model, dw_annotation)
     conv_ub_map = Dict{PricingSubproblemId,TaggedCI}()
     conv_lb_map = Dict{PricingSubproblemId,TaggedCI}()
 
     for id in sorted_ids
         sp_id = sp_id_map[id]
-        conv_lb_ref = @JuMP.constraint(master_model, 0 >= 1)
-        conv_ub_ref = @JuMP.constraint(master_model, 0 <= 1)
+        lm, um = _multiplicity(id)
+        conv_lb_ref = @JuMP.constraint(master_model, 0 >= lm)
+        conv_ub_ref = @JuMP.constraint(master_model, 0 <= um)
         conv_lb_map[sp_id] = TaggedCI(JuMP.index(conv_lb_ref))
         conv_ub_map[sp_id] = TaggedCI(JuMP.index(conv_ub_ref))
+        if haskey(setup_vars, id)
+            setup_var = JuMP.index(var_mapping[setup_vars[id]])
+            add_setup_variable!(
+                builder, sp_id, setup_var,
+                JuMP.index(conv_lb_ref), JuMP.index(conv_ub_ref)
+            )
+        end
     end
+
+    decomp = build(builder)
 
     # Wire MOI backends
     sp_backends = Dict{PricingSubproblemId,Any}(
@@ -292,10 +306,23 @@ function _get_optimizer(model::JuMP.Model)
         opt = be.optimizer
         if opt !== nothing
             inner = _unwrap_optimizer(opt)
-            inner !== nothing && return typeof(inner)
+            inner !== nothing && return MOI.OptimizerWithAttributes(
+                typeof(inner), _solver_parameters(inner)
+            )
         end
     end
     return nothing
+end
+
+# MOI cannot list the raw parameters given to a solver: each solver needs its
+# own method.
+_solver_parameters(_optimizer) = Pair{MOI.AbstractOptimizerAttribute,Any}[]
+
+function _solver_parameters(optimizer::HiGHS.Optimizer)
+    return Pair{MOI.AbstractOptimizerAttribute,Any}[
+        MOI.RawOptimizerAttribute(name) => value
+        for (name, value) in optimizer.options
+    ]
 end
 
 _unwrap_optimizer(opt) = opt
@@ -432,6 +459,7 @@ function _register_pure_master_data!(
             add_pure_master_variable!(
                 builder, moi_idx, cost, lb, ub, is_int
             )
+            add_pure_master_mapping!(builder, orig_var, moi_idx)
 
             # Find coupling constraints involving this variable
             for (constr_name, constr_indexes) in master_constrs

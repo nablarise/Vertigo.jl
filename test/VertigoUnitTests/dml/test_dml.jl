@@ -187,6 +187,27 @@ function test_dml_solver_parameters()
         @test silent(sp_model(decomp, sp_map[2]))
         @test silent(master_model(decomp))
     end
+
+    @testset "[dml] models keep the solver parameters of the original model" begin
+        # One parameter comes with the optimizer, the other is set on the model.
+        # The HiGHS defaults are 0 threads and a relative gap of 1e-4.
+        threads(m) = MOI.get(m, MOI.NumberOfThreads())
+        gap(m) = MOI.get(m, MOI.RawOptimizerAttribute("mip_rel_gap"))
+        model = _build_gap_jump_model()
+        set_optimizer(
+            model, optimizer_with_attributes(HiGHS.Optimizer, "threads" => 1)
+        )
+        set_attribute(model, "mip_rel_gap", 0.01)
+        decomp, _ = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            assign[_] => master()
+            knapsack[k] => subproblem(k)
+        end
+        @test threads(master_model(decomp)) == 1
+        @test all(m -> threads(m) == 1, values(sp_models(decomp)))
+        @test gap(master_model(decomp)) ≈ 0.01 atol=1e-10
+        @test all(m -> isapprox(gap(m), 0.01; atol=1e-10), values(sp_models(decomp)))
+    end
 end
 
 function test_dml_containers_real_indices()
@@ -326,6 +347,117 @@ function test_dml_ranged_master_constraint()
     end
 end
 
+# Two bins at most, two items; `y` is used by `knapsack`, and `declare_y`
+# decides how `y` is declared.
+function _build_setup_model(declare_y)
+    K = identical(:bins, 2)
+    model = Model()
+    @variable(model, x[k in K, i in 1:2], Bin)
+    @variable(model, y[k in K])
+    declare_y(y[K])
+    @constraint(model, knapsack[k in K], x[k, 1] + x[k, 2] <= 2 * y[k])
+    @constraint(model, cover[i in 1:2], sum(x[k, i] for k in K) >= 1)
+    @objective(model, Min, sum(y[k] for k in K))
+    return model, K
+end
+
+function test_dml_setup_variable()
+    @testset "[dml] a setup variable has coefficient 1 in the convexity rows" begin
+        model, K = _build_setup_model(set_binary)
+        decomp, sp_map = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            y[k] => setup(k)
+            knapsack[k] => subproblem(k)
+            cover[_] => master()
+        end
+        sp_id = sp_map[K]
+        _, y = Vertigo.Reformulation.mapped_subproblem_var(decomp, model[:y][K])
+        coeffs = Dict(
+            e.constraint_id => e.coefficient
+            for e in coupling_coefficients(decomp, sp_id, y)
+        )
+        @test has_setup_variable(decomp, sp_id)
+        @test coeffs[convexity_lb_ci(decomp, sp_id)] ≈ 1.0 atol=1e-10
+        @test coeffs[convexity_ub_ci(decomp, sp_id)] ≈ 1.0 atol=1e-10
+    end
+    @testset "[dml] a subproblem without setup() has none" begin
+        model, K = _build_setup_model(set_binary)
+        decomp, sp_map = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            y[k] => subproblem(k)
+            knapsack[k] => subproblem(k)
+            cover[_] => master()
+        end
+        @test !has_setup_variable(decomp, sp_map[K])
+    end
+    @testset "[dml] a setup variable fixed to 1 is accepted" begin
+        model, K = _build_setup_model(y -> fix(y, 1))
+        decomp, sp_map = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            y[k] => setup(k)
+            knapsack[k] => subproblem(k)
+            cover[_] => master()
+        end
+        @test has_setup_variable(decomp, sp_map[K])
+    end
+    @testset "[dml] a continuous setup variable is rejected" begin
+        model, _ = _build_setup_model(y -> set_upper_bound(y, 1))
+        @test_throws "must be binary or fixed to 1" (
+            @dantzig_wolfe model begin
+                x[k, _] => subproblem(k)
+                y[k] => setup(k)
+                knapsack[k] => subproblem(k)
+                cover[_] => master()
+            end
+        )
+    end
+    @testset "[dml] two setup variables in one subproblem are rejected" begin
+        model, _ = _build_setup_model(set_binary)
+        @test_throws "has two setup variables" (
+            @dantzig_wolfe model begin
+                x[k, _] => setup(k)
+                y[k] => setup(k)
+                knapsack[k] => subproblem(k)
+                cover[_] => master()
+            end
+        )
+    end
+    @testset "[dml] setup() on a constraint is rejected" begin
+        model, _ = _build_setup_model(set_binary)
+        @test_throws "only a variable can be a setup variable" (
+            @dantzig_wolfe model begin
+                x[k, _] => subproblem(k)
+                y[k] => setup(k)
+                knapsack[k] => setup(k)
+                cover[_] => master()
+            end
+        )
+    end
+end
+
+function test_dml_subproblem_variable_integrality()
+    @testset "[dml] the integrality of subproblem variables is kept" begin
+        model = Model()
+        @variable(model, b, Bin)
+        @variable(model, n >= 0, Int)
+        @variable(model, c >= 0)
+        @constraint(model, cover, b + n + c >= 1)
+        @objective(model, Min, b + n + c)
+        decomp, _ = @dantzig_wolfe model begin
+            b => subproblem(1)
+            n => subproblem(1)
+            c => subproblem(1)
+            cover => master()
+        end
+        is_int(var) = subproblem_variable_is_integer(
+            decomp, Vertigo.Reformulation.mapped_subproblem_var(decomp, var)...
+        )
+        @test is_int(b)
+        @test is_int(n)
+        @test !is_int(c)
+    end
+end
+
 function test_dml()
     test_dml_macro_basic_gap()
     test_dml_annotation_function()
@@ -336,4 +468,6 @@ function test_dml()
     test_dml_subproblem_constraint_foreign_variable()
     test_dml_unassigned_constraints()
     test_dml_ranged_master_constraint()
+    test_dml_setup_variable()
+    test_dml_subproblem_variable_integrality()
 end

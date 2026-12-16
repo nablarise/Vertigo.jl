@@ -15,6 +15,7 @@ mutable struct DWReformulation{X,M<:AbstractVariableMapping{X}} <: AbstractDecom
     subproblems::Dict{PricingSubproblemId,SubproblemData}
     pure_master_vars::Vector{PureMasterVariableData}
     mapping::M
+    pure_master_mapping::Dict{X,_VI}
     coupling_cstrs::Vector{Tuple{TaggedCI,Float64}}
     minimize::Bool
     master_model::Any
@@ -44,6 +45,10 @@ mapped_subproblem_var(d::DWReformulation, orig_var) =
 _mapped_subproblem_var(m::OneToOneMapping, orig_var) =
     get(m.forward, orig_var, nothing)
 
+# orig_var → pure master variable or nothing
+mapped_pure_master_var(d::DWReformulation, orig_var) =
+    get(d.pure_master_mapping, orig_var, nothing)
+
 original_variables(d::DWReformulation) = d.mapping.all_orig_vars
 
 orig_var_type(::DWReformulation{X}) where {X} = X
@@ -55,6 +60,10 @@ function subproblem_variables(d::DWReformulation, sp_id)
     return d.subproblems[sp_id].variables
 end
 
+function subproblem_variable_is_integer(d::DWReformulation, sp_id, sp_var)
+    return sp_var in d.subproblems[sp_id].integer_variables
+end
+
 function subproblem_fixed_cost(d::DWReformulation, sp_id)
     return d.subproblems[sp_id].fixed_cost
 end
@@ -62,6 +71,10 @@ end
 function convexity_bounds(d::DWReformulation, sp_id)
     sp = d.subproblems[sp_id]
     return (sp.convexity_lb, sp.convexity_ub)
+end
+
+function has_setup_variable(d::DWReformulation, sp_id)
+    return !isnothing(d.subproblems[sp_id].setup_variable)
 end
 
 nb_subproblem_multiplicity(d::DWReformulation, sp_id) = d.subproblems[sp_id].convexity_ub

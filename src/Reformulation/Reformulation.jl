@@ -48,7 +48,9 @@ export ColumnRecord, ColumnPool
 # Builder
 export DWReformulationBuilder
 export add_subproblem!, add_sp_variable!, add_coupling_coefficient!
+export add_setup_variable!
 export add_mapping!, add_pure_master_variable!, add_pure_master_coupling!
+export add_pure_master_mapping!
 export add_coupling_constraint!, build
 
 # Cut separation
@@ -56,9 +58,11 @@ export AbstractCutSeparator, SeparatedCut, separate, CustomCutSeparator
 
 # Interface functions
 export original_cost, coupling_coefficients
-export mapped_original_var, mapped_subproblem_var, original_variables, orig_var_type
+export mapped_original_var, mapped_subproblem_var, mapped_pure_master_var
+export original_variables, orig_var_type
 export subproblem_ids, subproblem_variables, subproblem_fixed_cost
-export convexity_bounds, nb_subproblem_multiplicity
+export subproblem_variable_is_integer
+export convexity_bounds, nb_subproblem_multiplicity, has_setup_variable
 export pure_master_variables, pure_master_cost, pure_master_bounds
 export pure_master_is_integer, pure_master_coupling_coefficients
 export coupling_constraints, is_minimization

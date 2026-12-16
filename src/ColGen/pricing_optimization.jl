@@ -182,16 +182,24 @@ A pricer returns raw subproblem values; the framework adds the fixed cost
 `y_k = 1` adds its own reduced cost to the raw value:
 `sol.solution.obj_value + cost_phase(fₖ) − ν_lb − ν_ub`, with ν read from
 `mast_dual_sol`.
+
+A subproblem with a declared setup variable (see
+[`has_setup_variable`](@ref)) has no fixed cost, and the reduced cost of its
+setup variable already holds `−ν_lb − ν_ub`: the raw value is returned as is.
 """
 function column_reduced_cost(
     ws::ColGenWorkspace, phase::CGPhase, sol::PricingPrimalSolution,
     mast_dual_sol::MasterDualSolution
 )
     sp_id = sol.sp_id
-    ν_lb = _get_convexity_dual(mast_dual_sol, convexity_lb_pairs(ws.decomp), sp_id)
-    ν_ub = _get_convexity_dual(mast_dual_sol, convexity_ub_pairs(ws.decomp), sp_id)
-    fk = subproblem_fixed_cost(ws.decomp, sp_id)
-    return sol.solution.obj_value + _objective_cost(phase, fk) - ν_lb - ν_ub
+    if has_setup_variable(ws.decomp, sp_id)
+        return sol.solution.obj_value
+    else
+        ν_lb = _get_convexity_dual(mast_dual_sol, convexity_lb_pairs(ws.decomp), sp_id)
+        ν_ub = _get_convexity_dual(mast_dual_sol, convexity_ub_pairs(ws.decomp), sp_id)
+        fk = subproblem_fixed_cost(ws.decomp, sp_id)
+        return sol.solution.obj_value + _objective_cost(phase, fk) - ν_lb - ν_ub
+    end
 end
 
 # ── Optional subproblem ───────────────────────────────────────────────────────
@@ -217,10 +225,11 @@ Solve the pricing subproblem `sp_id` with `MOI.optimize!` and return its
 bounds and its optimal solution as a column.
 
 A pricer returns raw subproblem values; the framework adds the fixed cost
-`fₖ` (by phase) and the convexity duals ν. The bounds and the column value
-are all the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`, and every solution
-found is returned, improving or not: the column generation loop decides
-from [`column_reduced_cost`](@ref).
+`fₖ` (by phase) and the convexity duals ν. The primal bound and the column
+value are the subproblem objective value `Σⱼ rc(zⱼ)·zⱼ`. The dual bound is the
+one the solver proved, which differs when it stops within its gap tolerance.
+Every solution found is returned, improving or not: the column generation loop
+decides from [`column_reduced_cost`](@ref).
 """
 function optimize_pricing_problem!(
     ws::ColGenWorkspace,
@@ -244,6 +253,7 @@ function optimize_pricing_problem!(
     end
 
     sp_obj = MOI.get(sp_model, MOI.ObjectiveValue())
+    sp_bound = MOI.get(sp_model, MOI.ObjectiveBound())
 
     # Extract solution — filter to SP decision variables
     sp_vars = Set(subproblem_variables(ws.decomp, sp_id))
@@ -258,5 +268,5 @@ function optimize_pricing_problem!(
 
     primal_sol = PricingPrimalSolution(sp_id, sol)
 
-    return PricingSolution(false, false, sp_obj, sp_obj, [primal_sol])
+    return PricingSolution(false, false, sp_obj, sp_bound, [primal_sol])
 end
