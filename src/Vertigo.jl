@@ -12,6 +12,10 @@ using .Reformulation
 include("ColGen/ColGen.jl")
 using .ColGen
 
+# ── Ready-made pricers ────────────────────────────────────────────────────────
+include("Pricers/Pricers.jl")
+using .Pricers
+
 # ── MOI model state tracker ───────────────────────────────────────────────────
 include("MathOptState/MathOptState.jl")
 using .MathOptState
@@ -58,6 +62,9 @@ export ColGenConfig, ColGenWorkspace, ColGenLoggerWorkspace
 export run_col_gen, run_column_generation, ColGenOutput
 export ColGenStatus, optimal, master_infeasible, subproblem_infeasible, iteration_limit, ip_pruned, time_limit
 export WentgesSmoothing, NoStabilization
+
+# Pricers
+export KnapsackPricer
 
 # Decomposition interface query functions
 export subproblem_ids, subproblem_variables, subproblem_fixed_cost, convexity_bounds
