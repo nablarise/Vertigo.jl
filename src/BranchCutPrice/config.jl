@@ -54,7 +54,7 @@ A solution, initial or returned by `primal_heuristic`, is either:
   missing variable is 0;
 - a vector of such `Dict`s that add up to the solution, where each one holds
   at most one copy of every subproblem. This is the form to use with
-  [`identical`](@ref) copies, e.g. one `Dict` per route.
+  `identical` copies, e.g. one `Dict` per route.
 
 Vertigo computes the objective itself, and throws an `ArgumentError` if the
 solution violates a constraint of the master or of a subproblem.
