@@ -1,3 +1,7 @@
 docs/superpowers/
 test/*.dot
 test/*.png
+docs/build/
+docs/Manifest.toml
+docs/src/generated/
+docs/src/data/a10100

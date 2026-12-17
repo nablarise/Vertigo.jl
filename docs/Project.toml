@@ -1,0 +1,22 @@
+[deps]
+Base64 = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
+Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
+Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
+Vertigo = "e0077815-f5e2-4e39-962d-fa928ae7c9d1"
+ZipFile = "a5390f91-8eb1-5f08-bee0-b1d1ffed6cea"
+
+[sources]
+Vertigo = {path = ".."}
+
+[compat]
+Documenter = "1.20"
+HiGHS = "1.29"
+JSON = "1"
+JuMP = "1.33"
+Literate = "2.21"
+ZipFile = "0.10"
+julia = "1.11"

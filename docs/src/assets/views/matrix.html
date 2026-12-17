@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!-- Constraint matrix of a model before and after the decomposition.
+     Data: ?data=<base64url JSON>
+     { "rows": [{"name", "block"}], "cols": [{"name", "block"}], "entries": [[row, col]],
+       "blocks": [{"id", "label"}] }   block "master" means the master problem.
+     Left: the rows and columns in the order of the model. Right: grouped by block. -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../vendor/d3-7.9.0.min.js"></script>
+<style>
+  html, body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: transparent; }
+  #panels { display: flex; gap: 24px; flex-wrap: wrap; padding: 6px; }
+  .panel h4 { margin: 0 0 4px 0; font-size: 13px; font-weight: 600; }
+  #legend { display: flex; gap: 16px; font-size: 12px; padding: 0 6px; }
+  #legend i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
+  #tip { position: absolute; display: none; pointer-events: none; background: #1f2937; color: #fff;
+         padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="legend"></div>
+<div id="panels"></div>
+<div id="tip"></div>
+<script>
+function decode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))));
+}
+const data = decode(new URLSearchParams(location.search).get("data"));
+const palette = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#76b7b2", "#edc948"];
+const color = {};
+data.blocks.forEach((b, i) => { color[b.id] = b.id === "master" ? "#555555" : palette[i % palette.length]; });
+d3.select("#legend").selectAll("span").data(data.blocks).join("span")
+  .html(b => `<i style="background:${color[b.id]}"></i>${b.label}`);
+const order = {}; data.blocks.forEach((b, i) => { order[b.id] = i; });
+const cell = 18, labelW = 92, labelH = 70;
+const tip = d3.select("#tip");
+
+function panel(title, rowOrder, colOrder) {
+  const rowPos = new Map(rowOrder.map((r, i) => [r, i]));
+  const colPos = new Map(colOrder.map((c, i) => [c, i]));
+  const div = d3.select("#panels").append("div").attr("class", "panel");
+  div.append("h4").text(title);
+  const svg = div.append("svg").attr("width", labelW + cell * colOrder.length + 4)
+    .attr("height", labelH + cell * rowOrder.length + 4);
+  const g = svg.append("g").attr("transform", `translate(${labelW},${labelH})`);
+  g.append("rect").attr("width", cell * colOrder.length).attr("height", cell * rowOrder.length)
+    .attr("fill", "#fafafa").attr("stroke", "#ccc");
+  g.selectAll(".rl").data(rowOrder).join("text").attr("x", -4).attr("y", (r, i) => i * cell + cell * 0.7)
+    .attr("text-anchor", "end").attr("font-size", 11).attr("fill", r => color[data.rows[r].block])
+    .text(r => data.rows[r].name);
+  g.selectAll(".cl").data(colOrder).join("text")
+    .attr("transform", (c, i) => `translate(${i * cell + cell * 0.7},-4) rotate(-60)`)
+    .attr("font-size", 11).attr("fill", c => color[data.cols[c].block]).text(c => data.cols[c].name);
+  g.selectAll(".nz").data(data.entries).join("rect")
+    .attr("x", e => colPos.get(e[1]) * cell + 1).attr("y", e => rowPos.get(e[0]) * cell + 1)
+    .attr("width", cell - 2).attr("height", cell - 2)
+    .attr("fill", e => color[data.rows[e[0]].block])
+    .on("mouseover", (ev, e) => tip.style("display", "block")
+      .text(`${data.rows[e[0]].name} × ${data.cols[e[1]].name}`))
+    .on("mousemove", ev => tip.style("left", (ev.pageX + 12) + "px").style("top", (ev.pageY + 12) + "px"))
+    .on("mouseout", () => tip.style("display", "none"));
+}
+const rows = data.rows.map((_, i) => i), cols = data.cols.map((_, i) => i);
+panel("Your model", rows, cols);
+const byBlock = arr => (a, b) => (order[arr[a].block] - order[arr[b].block]) || (a - b);
+panel("After the decomposition", [...rows].sort(byBlock(data.rows)), [...cols].sort(byBlock(data.cols)));
+</script>
+</body>
+</html>

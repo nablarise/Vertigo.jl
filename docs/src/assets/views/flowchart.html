@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- Flowchart of an algorithm. Data: ?data=<base64url JSON>
+     { "nodes": [{"id", "label", "x", "y", "href"?, "kind"?: "step"|"start"|"end"|"decision"}],
+       "edges": [{"source", "target", "label"?, "back"?: bool, "bend"?: number}] }
+     Positions are given by the page so that the flow runs top to bottom. -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../vendor/cytoscape-3.30.2.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: transparent; }
+  #cy { width: 100%; height: 100%; }
+  #tip { position: absolute; display: none; pointer-events: none; background: #1f2937; color: #fff;
+         padding: 4px 8px; border-radius: 4px; font-size: 12px; max-width: 280px; }
+</style>
+</head>
+<body>
+<div id="cy"></div>
+<div id="tip"></div>
+<script>
+function decode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))));
+}
+const data = decode(new URLSearchParams(location.search).get("data"));
+const fill = { step: "#e8f0fb", start: "#eef7ee", end: "#f6f6f6", decision: "#fff6e0" };
+const border = { step: "#3b6db3", start: "#3f8f4f", end: "#777777", decision: "#c08a00" };
+const elements = [];
+for (const n of data.nodes) {
+  const kind = n.kind || "step";
+  elements.push({ group: "nodes", data: { id: n.id, label: n.label, href: n.href || "", tip: n.tip || "",
+    fill: fill[kind], border: border[kind], shape: kind === "decision" ? "diamond" : "round-rectangle",
+    width: n.width || 190, height: n.height || 44 }, position: { x: n.x, y: n.y } });
+}
+data.edges.forEach((e, i) => elements.push({ group: "edges", data: { id: "e" + i, source: e.source,
+  target: e.target, label: e.label || "", back: e.back ? 1 : 0, bend: e.bend || 120 } }));
+const cy = cytoscape({
+  container: document.getElementById("cy"), elements, layout: { name: "preset", padding: 18 },
+  userZoomingEnabled: false, userPanningEnabled: false, boxSelectionEnabled: false, autoungrabify: true,
+  style: [
+    { selector: "node", style: { "shape": "data(shape)", "background-color": "data(fill)", "border-color": "data(border)",
+      "border-width": 2, "label": "data(label)", "text-wrap": "wrap", "text-max-width": "data(width)",
+      "text-valign": "center", "font-size": 13, "color": "#111", "z-index-compare": "manual", "z-index": 1, "width": "data(width)", "height": "data(height)" } },
+    { selector: "node[href != '']", style: { "cursor": "pointer" } },
+    { selector: "edge", style: { "curve-style": "straight", "target-arrow-shape": "triangle", "width": 2,
+      "line-color": "#666", "target-arrow-color": "#666", "label": "data(label)", "font-size": 12,
+      "text-background-color": "#ffffff", "text-background-opacity": 1, "text-background-padding": 2, "color": "#333", "z-index-compare": "manual", "z-index": 2 } },
+    { selector: "edge[back = 1]", style: { "curve-style": "unbundled-bezier", "control-point-weights": 0.5, "text-margin-x": 0, "line-style": "dashed", "line-color": "#b0413e", "target-arrow-color": "#b0413e",
+      "color": "#b0413e" } }
+  ]
+});
+// Bend each back-edge by its own distance (a mapper is not accepted here).
+cy.edges("[back = 1]").forEach(e => e.style("control-point-distances", [e.data("bend")]));
+cy.fit(undefined, 18);
+window.addEventListener("resize", () => cy.fit(undefined, 18));
+cy.on("tap", "node", ev => {
+  const href = ev.target.data("href");
+  if (!href) return;
+  try { window.parent.location.hash = href; } catch (err) { window.open(href, "_top"); }
+});
+const tip = document.getElementById("tip");
+cy.on("mouseover", "node", ev => {
+  const t = ev.target.data("tip"); if (!t) return;
+  tip.textContent = t; tip.style.display = "block";
+});
+cy.on("mousemove", ev => { tip.style.left = (ev.renderedPosition.x + 14) + "px"; tip.style.top = (ev.renderedPosition.y + 14) + "px"; });
+cy.on("mouseout", "node", () => { tip.style.display = "none"; });
+</script>
+</body>
+</html>
