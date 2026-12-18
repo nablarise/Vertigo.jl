@@ -58,3 +58,10 @@ makedocs(;
         ],
     ],
 )
+
+# GitHub Actions deploys only if `repo` is the repository it runs in, and the
+# repository lives under `guimarqu`: `nablarise/Vertigo.jl` is a redirect.
+deploydocs(;
+    repo = "github.com/guimarqu/Vertigo.jl",
+    devbranch = "main",
+)
