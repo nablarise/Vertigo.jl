@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Recipes · Vertigo.jl</title><meta name="title" content="Recipes · Vertigo.jl"/><meta property="og:title" content="Recipes · Vertigo.jl"/><meta property="twitter:title" content="Recipes · Vertigo.jl"/><meta name="description" content="Documentation for Vertigo.jl."/><meta property="og:description" content="Documentation for Vertigo.jl."/><meta property="twitter:description" content="Documentation for Vertigo.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Vertigo.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../installation/">Installation</a></li><li><a class="tocitem" href="../../quickstart/">Quickstart</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../../generated/01_column_generation/">Solving a decomposition by column generation</a></li><li><a class="tocitem" href="../../generated/02_branch_and_price/">Proving the integer optimum with branch-and-price</a></li><li><a class="tocitem" href="../../generated/03_identical_machines/">Identical machines and opening costs</a></li><li><a class="tocitem" href="../../generated/04_pure_master_variables/">Variables outside the blocks: outsourcing tasks</a></li><li><a class="tocitem" href="../../generated/05_custom_pricer/">Pricing with your own algorithm</a></li><li><a class="tocitem" href="../../generated/06_cuts/">Cuts on the original variables</a></li><li><a class="tocitem" href="../../generated/07_external_solutions/">Starting from known solutions</a></li><li><a class="tocitem" href="../../generated/08_welcome_tour/">A tour of the advanced features</a></li></ul></li><li><a class="tocitem" href="../../options/">Options</a></li><li><span class="tocitem">Algorithms</span><ul><li><a class="tocitem" href="../../algorithms/column_generation/">Column generation</a></li><li><a class="tocitem" href="../../algorithms/smoothing/">Dual smoothing</a></li><li><a class="tocitem" href="../../algorithms/subgradient/">Subgradient warm start</a></li><li><a class="tocitem" href="../../algorithms/branch_cut_price/">Branch-cut-and-price</a></li><li><a class="tocitem" href="../../algorithms/cut_separation/">Cut separation</a></li><li><a class="tocitem" href="../../algorithms/branching/">Branching</a></li><li><a class="tocitem" href="../../algorithms/primal_heuristics/">Primal heuristics</a></li></ul></li><li><span class="tocitem">Developer manual</span><ul><li><a class="tocitem" href="../concepts/">Concepts</a></li><li class="is-active"><a class="tocitem" href>Recipes</a><ul class="internal"><li><a class="tocitem" href="#Build-a-decomposition-by-hand"><span>Build a decomposition by hand</span></a></li><li><a class="tocitem" href="#A-separator-as-a-type"><span>A separator as a type</span></a></li><li><a class="tocitem" href="#A-search-strategy"><span>A search strategy</span></a></li></ul></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Developer manual</a></li><li class="is-active"><a href>Recipes</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Recipes</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/nablarise/Vertigo.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Recipes"><a class="docs-heading-anchor" href="#Recipes">Recipes</a><a id="Recipes-1"></a><a class="docs-heading-anchor-permalink" href="#Recipes" title="Permalink"></a></h1><p>One section per extension point: when you need it, the steps, and a runnable example of its effect. The roles these recipes rely on are on <a href="../concepts/#Concepts">Concepts</a>.</p><h2 id="Build-a-decomposition-by-hand"><a class="docs-heading-anchor" href="#Build-a-decomposition-by-hand">Build a decomposition by hand</a><a id="Build-a-decomposition-by-hand-1"></a><a class="docs-heading-anchor-permalink" href="#Build-a-decomposition-by-hand" title="Permalink"></a></h2><p><strong>When:</strong> your model does not come from JuMP, or you generate the master and the subproblems yourself, or you are testing a part of the algorithm on a decomposition you control. Users of <code>@dantzig_wolfe</code> never need this.</p><p>The builder takes the decomposition in the terms of the <a href="../../#The-problem-it-solves">home page</a>: subproblems with their multiplicities, their variables with original costs <span>$c^k$</span>, their coefficients <span>$A^k$</span> in the master constraints, the right-hand sides <span>$a$</span>, and a key for each original variable. You supply the solver models.</p><p><strong>1. The master model</strong>: the master constraints with an empty left-hand side (the columns fill it) and their right-hand side, plus the two convexity rows of each subproblem.</p><pre><code class="language-julia hljs">data = VertigoDoc.small_gap()
+machines, tasks = axes(data.cost)
+
+master = Model(HiGHS.Optimizer)
+set_silent(master)
+@constraint(master, assign[t in tasks], 0 == 1)      # Σ columns = 1
+@constraint(master, lower[k in machines], 0 &gt;= 0)   # Σ λ ≥ L^k = 0
+@constraint(master, upper[k in machines], 0 &lt;= 1)   # Σ λ ≤ U^k = 1
+@objective(master, Min, 0)</code></pre><p><strong>2. The subproblem models</strong>, each with its own constraints <span>$X^k$</span>. The objective is left empty: column generation writes the reduced costs into it.</p><pre><code class="language-julia hljs">subproblem_models = Dict{PricingSubproblemId,Any}()
+z = Dict{Int,Any}()
+for k in machines
+    sp = Model(HiGHS.Optimizer)
+    set_silent(sp)
+    z[k] = @variable(sp, [t in tasks], Bin)
+    @constraint(sp, sum(data.weight[k, t] * z[k][t] for t in tasks) &lt;= data.capacity[k])
+    subproblem_models[PricingSubproblemId(k)] = backend(sp)
+end</code></pre><p><strong>3. The builder</strong>, keyed here by <code>(machine, task)</code>. Each subproblem gets its fixed cost and multiplicities; each variable its cost, its coefficient in the master constraints, and its key; each master constraint its right-hand side.</p><pre><code class="language-julia hljs">builder = DWReformulationBuilder{Tuple{Int,Int}}(minimize = true)
+for k in machines
+    add_subproblem!(builder, PricingSubproblemId(k), 0.0, 0.0, 1.0)  # fixed cost, L, U
+end
+for k in machines, t in tasks
+    variable = index(z[k][t])
+    add_sp_variable!(builder, PricingSubproblemId(k), variable, Float64(data.cost[k, t]))
+    add_coupling_coefficient!(builder, PricingSubproblemId(k), variable, index(assign[t]), 1.0)
+    add_mapping!(builder, (k, t), PricingSubproblemId(k), variable)
+end
+for t in tasks
+    add_coupling_constraint!(builder, index(assign[t]), 1.0)
+end
+decomposition = build(builder)</code></pre><p><strong>4. Attach the models</strong>, telling which rows are the convexity constraints of each subproblem:</p><pre><code class="language-julia hljs">set_models!(decomposition, backend(master), subproblem_models,
+    Dict(PricingSubproblemId(k) =&gt; TaggedCI(index(upper[k])) for k in machines),
+    Dict(PricingSubproblemId(k) =&gt; TaggedCI(index(lower[k])) for k in machines))
+by_hand = run_col_gen(decomposition, ColGenConfig(silent = true))
+by_hand.incumbent_dual_bound</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">63.0</code></pre><p>The same model through <code>@dantzig_wolfe</code> gives the same bound:</p><pre><code class="language-julia hljs">model = VertigoDoc.gap_model(data)
+decomposition, _ = @dantzig_wolfe model begin
+    x[k, _] =&gt; subproblem(k)
+    assign[_] =&gt; master()
+    knapsack[k] =&gt; subproblem(k)
+end
+annotated = run_col_gen(decomposition, ColGenConfig(silent = true))
+annotated.incumbent_dual_bound</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">63.0</code></pre><details class="admonition is-details" id="The-model-(VertigoDoc.gap_model)-8f674eaf8ee21b4e"><summary class="admonition-header">The model (`VertigoDoc.gap_model`)<a class="admonition-anchor" href="#The-model-(VertigoDoc.gap_model)-8f674eaf8ee21b4e" title="Permalink"></a></summary><div class="admonition-body"><div class="markdown"><pre><code class="language-julia"># Every task goes to exactly one machine, and the load of a machine stays
+# within its capacity.
+function gap_model&#40;data&#41;
+    machines &#61; axes&#40;data.cost, 1&#41;
+    tasks &#61; axes&#40;data.cost, 2&#41;
+    model &#61; Model&#40;HiGHS.Optimizer&#41;
+    set_silent&#40;model&#41;
+    @variable&#40;model, x&#91;k in machines, t in tasks&#93;, Bin&#41;
+    @constraint&#40;model, assign&#91;t in tasks&#93;, sum&#40;x&#91;k, t&#93; for k in machines&#41; &#61;&#61; 1&#41;
+    @constraint&#40;model, knapsack&#91;k in machines&#93;,
+        sum&#40;data.weight&#91;k, t&#93; * x&#91;k, t&#93; for t in tasks&#41; &lt;&#61; data.capacity&#91;k&#93;&#41;
+    @objective&#40;model, Min,
+        sum&#40;data.cost&#91;k, t&#93; * x&#91;k, t&#93; for k in machines, t in tasks&#41;&#41;
+    return model
+end
+</code></pre>
+</div></div></details><p>The builder has three more calls: <code>add_setup_variable!</code> declares a setup variable with its two convexity rows; <code>add_pure_master_variable!</code>, <code>add_pure_master_coupling!</code> and <code>add_pure_master_mapping!</code> declare a pure master variable <span>$y$</span> with its cost, bounds, integrality and coefficients.</p><h2 id="A-separator-as-a-type"><a class="docs-heading-anchor" href="#A-separator-as-a-type">A separator as a type</a><a id="A-separator-as-a-type-1"></a><a class="docs-heading-anchor-permalink" href="#A-separator-as-a-type" title="Permalink"></a></h2><p><strong>When:</strong> your separator carries state worth naming — a precomputed structure, statistics, settings — or several separators share code. For a one-off, <code>CustomCutSeparator</code> with a function is enough (see <a href="../../algorithms/cut_separation/#Cut-separation">Cut separation</a>).</p><p><strong>Steps:</strong> subtype <code>AbstractCutSeparator</code>, and add a method to <code>Vertigo.separate</code> that takes the separator and the dictionary of the master solution, and returns a vector of <code>SeparatedCut</code>s. Why the method: the branch-and-price only ever calls <code>separate(separator, values)</code>.</p><p>The example separates the capacity cuts of the <a href="../../algorithms/cut_separation/#Example:-machines-that-must-hold-every-task">cut separation</a> example, and counts its calls:</p><pre><code class="language-julia hljs">include(joinpath(@__DIR__, &quot;..&quot;, &quot;VertigoDoc.jl&quot;))
+opening_data = VertigoDoc.opening_costs_data()
+
+mutable struct CapacitySeparator &lt;: AbstractCutSeparator
+    y::Any                    # the opening variables of the model
+    lp::Model                 # the separation LP, built once
+    ψ::Vector{VariableRef}
+    calls::Int
+end
+
+function CapacitySeparator(y, data)
+    machines = eachindex(data.capacity)
+    H = [h for h in Iterators.product(fill(0:1, length(machines))...)
+         if sum(h .* data.capacity) &gt;= sum(data.weight)]
+    lp = Model(HiGHS.Optimizer)
+    set_silent(lp)
+    @variable(lp, ψ[machines] &gt;= 0)
+    @constraint(lp, [h in H], sum(ψ[k] * h[k] for k in machines) &gt;= 1)
+    return CapacitySeparator(y, lp, ψ, 0)
+end
+
+function Vertigo.separate(s::CapacitySeparator, values)
+    s.calls += 1
+    machines = eachindex(s.ψ)
+    ȳ = [get(values, s.y[k], 0.0) for k in machines]
+    @objective(s.lp, Min, sum(ȳ[k] * s.ψ[k] for k in machines))
+    optimize!(s.lp)
+    if objective_value(s.lp) &gt;= 1 - 1e-6
+        return SeparatedCut{VariableRef}[]
+    end
+    cut = Dict(s.y[k] =&gt; value(s.ψ[k]) for k in machines)
+    return [SeparatedCut{VariableRef}(cut, MOI.GreaterThan(1.0))]
+end
+
+model = VertigoDoc.opening_costs_model(opening_data)
+decomposition, _ = @dantzig_wolfe model begin
+    x[k, _] =&gt; subproblem(k)
+    y[k] =&gt; subproblem(k)
+    assign[_] =&gt; master()
+    knapsack[k] =&gt; subproblem(k)
+end
+separator = CapacitySeparator(model[:y], opening_data)
+config = BranchCutPriceConfig(separator = separator, max_cut_rounds = 20,
+    min_gap_improvement = 0.0, node_limit = 1, rmp_heuristic = false)
+result = run_branch_and_price(BranchCutPriceWorkspace(decomposition, config))
+(result.root_lp_value, separator.calls)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(440.3949999999993, 8)</code></pre><details class="admonition is-details" id="The-model-(VertigoDoc.opening_costs_model)-c2a763cf5f5fecf1"><summary class="admonition-header">The model (`VertigoDoc.opening_costs_model`)<a class="admonition-anchor" href="#The-model-(VertigoDoc.opening_costs_model)-c2a763cf5f5fecf1" title="Permalink"></a></summary><div class="admonition-body"><div class="markdown"><pre><code class="language-julia"># A machine can only be used once opened, at a fixed cost; a task weighs the
+# same on every machine.
+function opening_costs_model&#40;data&#41;
+    machines &#61; eachindex&#40;data.capacity&#41;
+    tasks &#61; eachindex&#40;data.weight&#41;
+    model &#61; Model&#40;HiGHS.Optimizer&#41;
+    set_silent&#40;model&#41;
+    @variable&#40;model, x&#91;k in machines, t in tasks&#93;, Bin&#41;
+    @variable&#40;model, y&#91;k in machines&#93;, Bin&#41;    # machine k is open
+    @constraint&#40;model, assign&#91;t in tasks&#93;, sum&#40;x&#91;k, t&#93; for k in machines&#41; &#61;&#61; 1&#41;
+    @constraint&#40;model, knapsack&#91;k in machines&#93;,
+        sum&#40;data.weight&#91;t&#93; * x&#91;k, t&#93; for t in tasks&#41; &lt;&#61; data.capacity&#91;k&#93; * y&#91;k&#93;&#41;
+    @objective&#40;model, Min,
+        sum&#40;data.cost&#91;t, k&#93; * x&#91;k, t&#93; for k in machines, t in tasks&#41; &#43;
+        sum&#40;data.opening_cost&#91;k&#93; * y&#91;k&#93; for k in machines&#41;&#41;
+    return model
+end
+</code></pre>
+</div></div></details><p>The root bound is the one the function separator gives, about 440.4; the call count is indicative.</p><h2 id="A-search-strategy"><a class="docs-heading-anchor" href="#A-search-strategy">A search strategy</a><a id="A-search-strategy-1"></a><a class="docs-heading-anchor-permalink" href="#A-search-strategy" title="Permalink"></a></h2><p><strong>When:</strong> the built-in node orders (depth first, breadth first, best bound, beam, limited discrepancy) do not fit, for instance to explore a preferred child first. The search strategy contract is not exported: write the names with their module, and expect them to move.</p><p><strong>Steps:</strong> a strategy is a type and four methods. <code>init_container</code> returns the container of open nodes with the root in it; <code>select_node!</code> removes and returns the next node; <code>insert_node!</code> adds a node; <code>is_empty_container</code> tells when the container is empty. Optionally, <code>insert_children!</code> inserts the two children of a branched node at once (by default, one after the other). Why a container of your own type: the search loop dispatches <code>is_empty_container</code> on the container alone.</p><p>The example explores the <em>last</em> child of each node first, the opposite of the default depth-first order:</p><pre><code class="language-julia hljs">const TS = Vertigo.TreeSearch
+
+struct LastChildFirst &lt;: TS.AbstractSearchStrategy end
+
+struct NodeStack{N}
+    nodes::Vector{N}
+end
+
+TS.init_container(::LastChildFirst, root, _minimize) = NodeStack([root])
+TS.select_node!(::LastChildFirst, stack::NodeStack) = pop!(stack.nodes)
+TS.insert_node!(::LastChildFirst, stack::NodeStack, node) = push!(stack.nodes, node)
+TS.is_empty_container(stack::NodeStack) = isempty(stack.nodes)
+
+data = VertigoDoc.a10100()
+model = VertigoDoc.gap_model(data)
+decomposition, _ = @dantzig_wolfe model begin
+    x[k, _] =&gt; subproblem(k)
+    assign[_] =&gt; master()
+    knapsack[k] =&gt; subproblem(k)
+end
+config = BranchCutPriceConfig(strategy = LastChildFirst(), rmp_heuristic = false)
+result = run_branch_and_price(BranchCutPriceWorkspace(decomposition, config))
+(result.status, result.incumbent.obj_value, result.nodes_explored)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(Vertigo.BranchCutPrice.OPTIMAL, 1360.0, 13)</code></pre><p>The optimum is the one of the default strategy, 1360; the node count is indicative.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../concepts/">« Concepts</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 18 December 2026 09:13">Friday 18 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- Branch-and-price search tree, from the Graphviz file written by the
+     `dot_file` setting. Data: ?data=<base64url JSON>
+     { "nodes": [{"id", "label", "status"}], "edges": [{"source", "target", "label"}] }
+     Shapes, colours and status words are those of the Graphviz file. -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../vendor/cytoscape-3.30.2.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: transparent; }
+  #wrap { display: flex; flex-direction: column; height: 100%; }
+  #legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; padding: 4px 8px; align-items: center; }
+  #legend span { display: inline-flex; align-items: center; gap: 6px; }
+  #cy { flex: 1; min-height: 0; }
+  #tip { position: absolute; display: none; pointer-events: none; background: #1f2937; color: #fff;
+         padding: 6px 8px; border-radius: 4px; font-size: 12px; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="legend"></div><div id="cy"></div></div>
+<div id="tip"></div>
+<script>
+function decode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))));
+}
+// The vocabulary of the package's Graphviz output: status -> (shape, colour).
+const vocab = {
+  "branched":       { shape: "ellipse",   color: "lightblue",  double: false },
+  "infeasible":     { shape: "rectangle", color: "gray",       double: false },
+  "pruned (bound)": { shape: "rectangle", color: "lightcoral", double: false },
+  "IP feasible":    { shape: "octagon",   color: "gold",       double: true  }
+};
+const legendSvg = {
+  "ellipse":   c => `<svg width="26" height="16"><ellipse cx="13" cy="8" rx="12" ry="7" fill="${c}" stroke="#333"/></svg>`,
+  "rectangle": c => `<svg width="26" height="16"><rect x="1" y="1" width="24" height="14" fill="${c}" stroke="#333"/></svg>`,
+  "octagon":   c => `<svg width="26" height="16"><polygon points="7,1 19,1 25,5 25,11 19,15 7,15 1,11 1,5" fill="${c}" stroke="#333" stroke-width="2.5"/><polygon points="8,3 18,3 22,6 22,10 18,13 8,13 4,10 4,6" fill="none" stroke="#333" stroke-width="0.8"/></svg>`
+};
+document.getElementById("legend").innerHTML = Object.entries(vocab)
+  .map(([k, v]) => `<span>${legendSvg[v.shape](v.color)}${k}</span>`).join("");
+
+const data = decode(new URLSearchParams(location.search).get("data"));
+const parent = {}, edgeLabel = {};
+for (const e of data.edges) { parent[e.target] = e.source; edgeLabel[e.target] = e.label; }
+function path(id) {
+  const out = [];
+  while (parent[id] !== undefined) { out.unshift(edgeLabel[id]); id = parent[id]; }
+  return out.length ? "Branching decisions from the root:\n  " + out.join("\n  ") : "Root node";
+}
+const elements = [];
+for (const n of data.nodes) {
+  const v = vocab[n.status] || vocab["branched"];
+  elements.push({ group: "nodes", data: { id: "n" + n.id, label: n.label, color: v.color, shape: v.shape,
+    bw: v.double ? 4 : 1, bs: v.double ? "double" : "solid", tip: path(n.id) } });
+}
+data.edges.forEach((e, i) => elements.push({ group: "edges", data: { id: "e" + i, source: "n" + e.source, target: "n" + e.target, label: e.label } }));
+// A tidy layout: depth gives the row, leaves take the next free column, and a
+// parent sits above the middle of its children.
+const children = {};
+for (const e of data.edges) (children[e.source] = children[e.source] || []).push(e.target);
+const pos = {}; let nextColumn = 0;
+function place(id, depth) {
+  const kids = children[id] || [];
+  kids.forEach(k => place(k, depth + 1));
+  const x = kids.length ? (pos[kids[0]].x + pos[kids[kids.length - 1]].x) / 2 : (nextColumn++) * 140;
+  pos[id] = { x, y: depth * 110 };
+}
+data.nodes.filter(n => parent[n.id] === undefined).forEach(n => place(n.id, 0));
+for (const el of elements) if (el.group === "nodes") el.position = pos[el.data.id.slice(1)];
+const cy = cytoscape({
+  container: document.getElementById("cy"), elements,
+  layout: { name: "preset", padding: 10 },
+  userZoomingEnabled: false, userPanningEnabled: false, boxSelectionEnabled: false, autoungrabify: true,
+  style: [
+    { selector: "node", style: { "shape": "data(shape)", "background-color": "data(color)", "border-color": "#333",
+      "border-width": "data(bw)", "border-style": "data(bs)", "label": "data(label)", "text-wrap": "wrap",
+      "text-valign": "center", "font-size": 11, "width": 118, "height": 64 } },
+    { selector: "edge", style: { "curve-style": "bezier", "target-arrow-shape": "triangle", "width": 1.5,
+      "line-color": "#555", "target-arrow-color": "#555", "label": "data(label)", "font-size": 11,
+      "text-background-color": "#fff", "text-background-opacity": 1, "text-background-padding": 2 } }
+  ]
+});
+cy.fit(undefined, 10);
+window.addEventListener("resize", () => cy.fit(undefined, 10));
+const tip = document.getElementById("tip");
+cy.on("mouseover", "node", ev => { tip.textContent = ev.target.data("tip"); tip.style.display = "block"; });
+cy.on("mousemove", ev => { tip.style.left = (ev.renderedPosition.x + 14) + "px"; tip.style.top = (ev.renderedPosition.y + 40) + "px"; });
+cy.on("mouseout", "node", () => { tip.style.display = "none"; });
+</script>
+</body>
+</html>
