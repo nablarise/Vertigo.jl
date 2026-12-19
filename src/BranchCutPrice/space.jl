@@ -70,6 +70,7 @@ mutable struct BranchCutPriceWorkspace{Ws,B,S<:Union{Nothing,AbstractCutSeparato
     strategy::Any
     dot_file::Union{Nothing,String}
     primal_heuristic::Union{Nothing,Function}
+    has_run::Bool
 end
 
 """
@@ -82,6 +83,9 @@ and a [`BranchCutPriceConfig`](@ref). Internally constructs a
 branching logger context based on `config.log_level`, and registers
 domain/cut trackers on the master. The columns of `config.initial_solution`
 are added to the master, and it becomes the incumbent.
+
+A decomposition serves a single workspace: an `ArgumentError` is thrown if
+`decomp` already has one.
 """
 function BranchCutPriceWorkspace(decomp, config::BranchCutPriceConfig)
     inner = ColGen.ColGenWorkspace(decomp, config.colgen)
@@ -126,7 +130,8 @@ function BranchCutPriceWorkspace(decomp, config::BranchCutPriceConfig)
         config.log_level,
         config.strategy,
         config.dot_file,
-        config.primal_heuristic
+        config.primal_heuristic,
+        false
     )
     if !isnothing(config.initial_solution)
         _add_external_solution!(space, config.initial_solution)
@@ -373,12 +378,29 @@ end
 
 # ── Entry point ──────────────────────────────────────────────────────────
 
+# A search leaves its last branching constraints in the master, and its bounds
+# and node count in the workspace: a second one would not start from the root.
+function _claim_for_run!(ws::BranchCutPriceWorkspace)
+    if ws.has_run
+        throw(ArgumentError(
+            "this workspace has already run a branch-and-price; " *
+            "build the decomposition and the workspace again for each run"
+        ))
+    end
+    ws.has_run = true
+    return nothing
+end
+
 """
     run_branch_and_price(ws::BranchCutPriceWorkspace) -> BPOutput
 
 Run the branch-and-price algorithm described by `ws`.
+
+A workspace serves a single run: an `ArgumentError` is thrown if `ws` has
+already run.
 """
 function run_branch_and_price(ws::BranchCutPriceWorkspace)
+    _claim_for_run!(ws)
     ws.deadline = time() + ws.time_limit
     ColGen.set_deadline!(ws.ws, ws.deadline)
     evaluator = BPEvaluator()

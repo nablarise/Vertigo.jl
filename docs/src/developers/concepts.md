@@ -70,10 +70,7 @@ improving column, bounds converged, a limit.
 
 **Invariants:** a column, once in the master, is never removed; a new run on
 the same workspace starts from all of them. A column is never inserted
-twice. The workspace changes the master model in place, which is why a
-decomposition serves a single run (see the
-[warning](../algorithms/column_generation.md#Limits) and
-[issue #181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+twice. The workspace changes the master model in place.
 
 ### Pricers
 
@@ -104,6 +101,8 @@ model state part.
 **Invariants:** a column generated at one node stays in the master for every
 node, and gets its coefficient in a node's branching constraints when that
 node is entered. A node's bound is never weaker than its parent's. The
+workspace serves a single search, whose last branching constraints stay in
+the master. The
 evaluator runs the [cut-and-column loop](../algorithms/cut_separation.md),
 then the [heuristics](../algorithms/primal_heuristics.md), and branches with
 the [branching strategy](../algorithms/branching.md).

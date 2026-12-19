@@ -297,8 +297,3 @@ All in [`ColGenConfig`](@ref); see [Options](@ref).
 - The result gives the value of the master's integer solution, not the
   values of your variables: no public function maps a column solution back
   to them.
-!!! warning "One decomposition, one run"
-    A branch-and-price started on a decomposition that
-    `run_col_gen` already solved returns a wrong optimum (0 instead
-    of 63 on the model above). Build the decomposition again for each run.
-    See [issue #181](https://github.com/nablarise/Vertigo.jl/issues/181).

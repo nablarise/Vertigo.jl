@@ -24,9 +24,7 @@ size(data.cost)
 #     ```
 #
 # The decomposition is the one of the first tutorial: one subproblem per
-# machine. A function builds it, since each run needs its own: a decomposition
-# solved once gives wrong results when solved again
-# ([issue #181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+# machine. A function builds it, since each run needs its own.
 
 function decompose(data)
     model = VertigoDoc.gap_model(data)

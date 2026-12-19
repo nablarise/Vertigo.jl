@@ -104,9 +104,6 @@ config = BranchCutPriceConfig(
 )
 ```
 
-> [!IMPORTANT]
-> Build a new decomposition for each run. Running branch-and-price on one already used by `run_col_gen` can return a wrong optimum ([#181](https://github.com/nablarise/Vertigo.jl/issues/181)).
-
 ## Documentation
 
 | I want to... | Read |

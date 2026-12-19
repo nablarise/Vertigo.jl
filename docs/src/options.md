@@ -35,8 +35,7 @@ result = run_branch_and_price(BranchCutPriceWorkspace(decompose(), config))
 (bound, result.incumbent.obj_value)
 ```
 
-Each run gets its own decomposition
-([issue #181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+Each run gets its own decomposition.
 
 !!! details "The model (`VertigoDoc.gap_model`)"
     ```@example
