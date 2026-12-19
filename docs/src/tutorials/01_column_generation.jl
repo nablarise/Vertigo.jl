@@ -118,7 +118,7 @@ result.ip_incumbent.obj_value
 # `run_col_gen` builds a workspace from the decomposition and the
 # configuration, and runs it, wrapped in a logger unless `silent = true`. The
 # three steps can be written out, which is how you keep the workspace to
-# inspect it afterwards. A decomposition serves one run, so it is built
+# inspect it afterwards. A decomposition serves one workspace, so it is built
 # again here:
 
 model = VertigoDoc.gap_model(data)
@@ -141,5 +141,5 @@ result = run_column_generation(workspace)
 #
 # Two limits to know now. The result gives the value of the integer solution,
 # not which machine each task goes to: no public function maps it back to
-# `x` yet. And a decomposition serves one run: build it again before solving
-# it another way ([issue #181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+# `x` yet. And a decomposition serves one workspace: build it again before
+# solving it another way, or you get an `ArgumentError`.

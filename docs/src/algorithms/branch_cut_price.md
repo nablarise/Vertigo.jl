@@ -193,5 +193,7 @@ All in [`BranchCutPriceConfig`](@ref); see [Options](@ref).
   function maps it back to them yet.
 - The node count, and the tree, change between runs of the same model: the
   order in which equal-looking columns and variables are met is not fixed.
-- Build a new decomposition for each run: see the warning at the end of
+- Build a new decomposition and a new workspace for each run: a second
+  `run_branch_and_price` on the same workspace throws an `ArgumentError`. See
+  also the warning at the end of
   [Column generation](column_generation.md#Limits).

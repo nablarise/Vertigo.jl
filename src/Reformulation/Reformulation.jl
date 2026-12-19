@@ -37,7 +37,7 @@ export master_model, sp_model, sp_models
 export convexity_ub_ci, convexity_lb_ci
 export has_convexity_ub, has_convexity_lb
 export convexity_ub_pairs, convexity_lb_pairs
-export set_models!
+export set_models!, _claim_for_workspace!
 
 # Subproblem solution
 export _SpSolution

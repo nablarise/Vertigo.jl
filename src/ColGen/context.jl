@@ -162,6 +162,9 @@ end
 
 Convenience constructor that creates a workspace with an empty column
 pool and empty artificial variable dictionaries.
+
+A decomposition serves a single workspace: an `ArgumentError` is thrown if
+`decomp` already has one.
 """
 function ColGenWorkspace(decomp, config::ColGenConfig)
     return ColGenWorkspace(
@@ -179,12 +182,16 @@ end
 
 Explicit constructor for callers that need to seed the workspace
 with an existing column pool or artificial variables.
+
+A decomposition serves a single workspace: an `ArgumentError` is thrown if
+`decomp` already has one.
 """
 function ColGenWorkspace(
     decomp, pool,
     eq_art_vars, leq_art_vars, geq_art_vars,
     config::ColGenConfig
 )
+    _claim_for_workspace!(decomp)
     return ColGenWorkspace(
         decomp, pool,
         eq_art_vars, leq_art_vars, geq_art_vars,
@@ -777,6 +784,9 @@ end
 
 Public entry point. Builds a [`ColGenWorkspace`](@ref) from `decomp`
 and `config`, then runs column generation.
+
+A decomposition serves a single workspace: an `ArgumentError` is thrown if
+`decomp` already has one.
 """
 function run_col_gen(decomp, config::ColGenConfig)
     workspace = ColGenWorkspace(decomp, config)

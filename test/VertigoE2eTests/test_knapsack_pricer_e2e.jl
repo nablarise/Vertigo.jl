@@ -20,8 +20,9 @@ function test_knapsack_pricer_reaches_master_lp_value()
     ]
     for (name, build_ws, inst, expected) in cases, smoothing_alpha in (0.0, 0.5)
         @testset "[knapsack_pricer] $name, smoothing $smoothing_alpha" begin
-            decomp = _use_knapsack_pricers!(build_ws(inst).inner.decomp)
-            ws = ColGenWorkspace(decomp, ColGenConfig(; smoothing_alpha))
+            ws = build_ws(inst).inner
+            _use_knapsack_pricers!(ws.decomp)
+            ws.smoothing_alpha = smoothing_alpha
             output = run_column_generation(ws)
             @test output.status == optimal
             @test output.master_lp_obj ≈ expected atol=1e-4

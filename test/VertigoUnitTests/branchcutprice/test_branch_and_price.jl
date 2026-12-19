@@ -20,6 +20,44 @@ function test_branch_and_price()
         @test output.best_dual_bound <= output.root_lp_value + 1e-6
     end
 
+    # Issue #181: a second workspace does not know the columns that the first
+    # one left in the master.
+    @testset "[branch_and_price] refuses a decomposition used by column generation" begin
+        decomp = build_gap_decomp(fractional_root_gap_instance())
+        run_col_gen(decomp, ColGenConfig(silent = true))
+        @test_throws ["ArgumentError", "already has a workspace"] (
+            BranchCutPriceWorkspace(decomp, BranchCutPriceConfig())
+        )
+    end
+
+    @testset "[branch_and_price] refuses a decomposition that has a workspace" begin
+        decomp = build_gap_decomp(fractional_root_gap_instance())
+        BranchCutPriceWorkspace(decomp, BranchCutPriceConfig())
+        @test_throws ["ArgumentError", "already has a workspace"] (
+            BranchCutPriceWorkspace(decomp, BranchCutPriceConfig())
+        )
+    end
+
+    @testset "[branch_and_price] refuses to run the same workspace twice" begin
+        space = BranchCutPriceWorkspace(
+            build_gap_decomp(fractional_root_gap_instance()), BranchCutPriceConfig()
+        )
+        run_branch_and_price(space)
+        @test_throws ["ArgumentError", "has already run"] run_branch_and_price(space)
+    end
+
+    @testset "[branch_and_price] one workspace serves every node of the search" begin
+        decomp = build_gap_decomp(fractional_root_gap_instance())
+        space = BranchCutPriceWorkspace(
+            decomp, BranchCutPriceConfig(rmp_heuristic = false)
+        )
+        output = run_branch_and_price(space)
+        @test output.status == Vertigo.OPTIMAL
+        # The root bound is 22.5 and the optimum 23: the search must branch.
+        @test output.incumbent.obj_value ≈ 23.0 atol = 1e-6
+        @test output.nodes_explored > 1
+    end
+
     @testset "[branch_and_price] small GAP finds integer solution" begin
         inst = random_gap_instance(2, 4; seed=42)
         decomp = build_gap_decomp(inst)

@@ -105,7 +105,7 @@ config = BranchCutPriceConfig(
 ```
 
 > [!IMPORTANT]
-> Build a new decomposition for each run. Running branch-and-price on one already used by `run_col_gen` can return a wrong optimum ([#181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+> One decomposition, one workspace: build a new decomposition for each run. `run_col_gen` creates a workspace too, and a second workspace on the same decomposition throws an `ArgumentError`. So does a second `run_branch_and_price` on the same workspace.
 
 ## Documentation
 

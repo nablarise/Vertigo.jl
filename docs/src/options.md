@@ -35,8 +35,9 @@ result = run_branch_and_price(BranchCutPriceWorkspace(decompose(), config))
 (bound, result.incumbent.obj_value)
 ```
 
-Each run gets its own decomposition
-([issue #181](https://github.com/nablarise/Vertigo.jl/issues/181)).
+Each run gets its own decomposition: a second workspace on the same one
+throws an `ArgumentError`, and so does a second `run_branch_and_price` on the
+same workspace.
 
 !!! details "The model (`VertigoDoc.gap_model`)"
     ```@example
