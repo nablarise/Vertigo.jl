@@ -104,9 +104,6 @@ config = BranchCutPriceConfig(
 )
 ```
 
-> [!IMPORTANT]
-> One decomposition, one workspace: build a new decomposition for each run. `run_col_gen` creates a workspace too, and a second workspace on the same decomposition throws an `ArgumentError`. So does a second `run_branch_and_price` on the same workspace.
-
 ## Documentation
 
 | I want to... | Read |

@@ -139,7 +139,6 @@ result = run_column_generation(workspace)
 # gap takes a search tree, the subject of the
 # [next tutorial](02_branch_and_price.md).
 #
-# Two limits to know now. The result gives the value of the integer solution,
+# One limit to know now. The result gives the value of the integer solution,
 # not which machine each task goes to: no public function maps it back to
-# `x` yet. And a decomposition serves one workspace: build it again before
-# solving it another way, or you get an `ArgumentError`.
+# `x` yet.

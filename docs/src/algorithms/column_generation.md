@@ -297,8 +297,3 @@ All in [`ColGenConfig`](@ref); see [Options](@ref).
 - The result gives the value of the master's integer solution, not the
   values of your variables: no public function maps a column solution back
   to them.
-!!! warning "One decomposition, one workspace"
-    A workspace changes the master of its decomposition in place, so a
-    second workspace on the same decomposition throws an `ArgumentError`.
-    `run_col_gen` creates one: build the decomposition again before another
-    run, or before a branch-and-price.

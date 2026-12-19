@@ -24,8 +24,7 @@ size(data.cost)
 #     ```
 #
 # The decomposition is the one of the first tutorial: one subproblem per
-# machine. A function builds it, since each run needs its own: a second
-# workspace on the same decomposition throws an `ArgumentError`.
+# machine. A function builds it, since each run needs its own.
 
 function decompose(data)
     model = VertigoDoc.gap_model(data)
