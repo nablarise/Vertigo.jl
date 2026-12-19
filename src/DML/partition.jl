@@ -53,6 +53,7 @@ function _setup_variables(model, dw_annotation)
                 )
             end
             _check_setup_domain(var)
+            _check_setup_multiplicity(var, annotation.id)
             setup_vars[annotation.id] = var
         end
     end
@@ -62,9 +63,34 @@ end
 # The dual bound counts the copies of a subproblem as the columns whose setup
 # variable is 1: it must be binary, or fixed to 1.
 function _check_setup_domain(var)
-    is_fixed_to_one = JuMP.is_fixed(var) && JuMP.fix_value(var) == 1
-    if !(JuMP.is_binary(var) || is_fixed_to_one)
+    if !(JuMP.is_binary(var) || _is_fixed_to_one(var))
         error("Setup variable $var must be binary or fixed to 1.")
+    end
+    return
+end
+
+# JuMP does not count `1 <= y <= 1` as fixed.
+function _is_fixed_to_one(var)
+    if JuMP.is_fixed(var)
+        return JuMP.fix_value(var) == 1
+    end
+    return JuMP.has_lower_bound(var) && JuMP.lower_bound(var) == 1 &&
+        JuMP.has_upper_bound(var) && JuMP.upper_bound(var) == 1
+end
+
+# The convexity rows count the columns whose setup variable is 1. An ordinary
+# subproblem needs exactly one, so a setup variable free to be 0 would be
+# silently forced to 1. The bounds of an identical block are the user's choice.
+_check_setup_multiplicity(_, ::IdenticalBlock) = nothing
+function _check_setup_multiplicity(var, sp_id)
+    if !_is_fixed_to_one(var)
+        throw(ArgumentError(
+            "Setup variable $var would always be 1: subproblem $sp_id is " *
+            "used exactly once. Annotate $var with subproblem() instead, " *
+            "index the subproblem by identical(name, 1) to use it at most " *
+            "once, or, if the subproblem must always be used, fix $var to 1 " *
+            "with fix() or its bounds, not with a constraint."
+        ))
     end
     return
 end

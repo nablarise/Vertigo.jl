@@ -361,6 +361,18 @@ function _build_setup_model(declare_y)
     return model, K
 end
 
+# One ordinary subproblem, two items.
+function _build_ordinary_setup_model(declare_y)
+    model = Model()
+    @variable(model, x[k in 1:1, i in 1:2], Bin)
+    @variable(model, y[k in 1:1])
+    declare_y(y[1])
+    @constraint(model, knapsack[k in 1:1], x[k, 1] + x[k, 2] <= 2 * y[k])
+    @constraint(model, cover[i in 1:2], x[1, i] >= 1)
+    @objective(model, Min, y[1])
+    return model
+end
+
 function test_dml_setup_variable()
     @testset "[dml] a setup variable has coefficient 1 in the convexity rows" begin
         model, K = _build_setup_model(set_binary)
@@ -399,6 +411,56 @@ function test_dml_setup_variable()
             cover[_] => master()
         end
         @test has_setup_variable(decomp, sp_map[K])
+    end
+    # An ordinary subproblem is used exactly once: a binary setup variable
+    # would be forced to 1 (issue #180).
+    @testset "[dml] a binary setup variable needs an identical block" begin
+        model = _build_ordinary_setup_model(set_binary)
+        for expected in (ArgumentError, "Setup variable y[1] would always be 1")
+            @test_throws expected (
+                @dantzig_wolfe model begin
+                    x[k, _] => subproblem(k)
+                    y[k] => setup(k)
+                    knapsack[k] => subproblem(k)
+                    cover[_] => master()
+                end
+            )
+        end
+    end
+    @testset "[dml] a constraint does not fix a setup variable to 1" begin
+        model = _build_ordinary_setup_model(set_binary)
+        @constraint(model, always_used[k in 1:1], model[:y][k] == 1)
+        @test_throws "not with a constraint" (
+            @dantzig_wolfe model begin
+                x[k, _] => subproblem(k)
+                y[k] => setup(k)
+                knapsack[k] => subproblem(k)
+                always_used[k] => subproblem(k)
+                cover[_] => master()
+            end
+        )
+    end
+    function bound_to_one(y)
+        set_lower_bound(y, 1)
+        set_upper_bound(y, 1)
+    end
+    function bound_binary_to_one(y)
+        set_binary(y)
+        bound_to_one(y)
+    end
+    @testset "[dml] an ordinary subproblem takes a setup variable at 1, $name" for (name, declare_y) in [
+        ("fixed", y -> fix(y, 1)),
+        ("1 <= y <= 1", bound_to_one),
+        ("binary, 1 <= y <= 1", bound_binary_to_one),
+    ]
+        model = _build_ordinary_setup_model(declare_y)
+        decomp, sp_map = @dantzig_wolfe model begin
+            x[k, _] => subproblem(k)
+            y[k] => setup(k)
+            knapsack[k] => subproblem(k)
+            cover[_] => master()
+        end
+        @test has_setup_variable(decomp, sp_map[1])
     end
     @testset "[dml] a continuous setup variable is rejected" begin
         model, _ = _build_setup_model(y -> set_upper_bound(y, 1))
