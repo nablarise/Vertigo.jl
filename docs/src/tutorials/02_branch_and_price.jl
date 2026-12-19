@@ -82,7 +82,8 @@ nothing #hide
 # The result holds the optimal value, not the machine of each task. To read
 # it, solve through the JuMP model: [`Vertigo.Optimizer`](@ref) takes the
 # decomposition, the solver of the master and the subproblems, and the same
-# configuration, and becomes the optimizer of the model.
+# configuration. `set_optimizer` then makes it the optimizer of the model, in
+# place of HiGHS.
 
 model = VertigoDoc.gap_model(data)
 decomposition, _ = @dantzig_wolfe model begin
@@ -90,7 +91,8 @@ decomposition, _ = @dantzig_wolfe model begin
     assign[_] => master()
     knapsack[k] => subproblem(k)
 end
-Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimizer = Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+set_optimizer(model, optimizer)
 optimize!(model)
 @assert termination_status(model) == MOI.OPTIMAL #hide
 @assert objective_value(model) ≈ 1360 #hide

@@ -16,20 +16,21 @@ weights, the capacities.
     ```
 
 The model, written in JuMP as for any solver: a binary ``x_{kt}`` says
-that task ``t`` goes to machine ``k``.
-
-```@example
-using Markdown; Markdown.MD(Markdown.Code("julia", read(joinpath(@__DIR__, "models", "gap_model.jl"), String))) # hide
-```
-
-The documentation keeps this function, and the reader of the instance, in a
-small module of its own, `VertigoDoc`; in your code, the model is your own.
+that task ``t`` goes to machine ``k``. It has no solver yet.
+`VertigoDoc.small_gap()`, a function of this documentation, reads the file.
 
 ```@example quick
 using JuMP, HiGHS, Vertigo
 include(joinpath(@__DIR__, "VertigoDoc.jl")) # hide
 data = VertigoDoc.small_gap()
-model = VertigoDoc.gap_model(data)
+machines, tasks = axes(data.cost)
+
+model = Model()
+@variable(model, x[k in machines, t in tasks], Bin)
+@constraint(model, assign[t in tasks], sum(x[k, t] for k in machines) == 1)
+@constraint(model, knapsack[k in machines],
+    sum(data.weight[k, t] * x[k, t] for t in tasks) <= data.capacity[k])
+@objective(model, Min, sum(data.cost[k, t] * x[k, t] for k in machines, t in tasks))
 nothing # hide
 ```
 
@@ -45,12 +46,14 @@ end
 nothing # hide
 ```
 
-Solve it by branch-and-price. [`Vertigo.Optimizer`](@ref) becomes the
-optimizer of `model`, and HiGHS solves the master and the subproblems. The
-search stops when the best integer solution matches the dual bound:
+Solve it by branch-and-price. [`Vertigo.Optimizer`](@ref) solves the
+decomposition, with HiGHS for the master and the subproblems, and
+`set_optimizer` gives it to the model. The search stops when the best integer
+solution matches the dual bound:
 
 ```@example quick
-Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimizer = Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+set_optimizer(model, optimizer)
 optimize!(model)
 @assert termination_status(model) == MOI.OPTIMAL # hide
 @assert objective_value(model) ≈ 63 # hide
@@ -63,9 +66,8 @@ The solution is read from the model, as with any solver. The tasks of each
 machine:
 
 ```@example quick
-x = model[:x]
-@assert all(sum(value(x[k, t]) for k in axes(x, 1)) ≈ 1 for t in axes(x, 2)) # hide
-[[t for t in axes(x, 2) if value(x[k, t]) > 0.5] for k in axes(x, 1)]
+@assert all(sum(value(x[k, t]) for k in machines) ≈ 1 for t in tasks) # hide
+[[t for t in tasks if value(x[k, t]) > 0.5] for k in machines]
 ```
 
 Next: the [first tutorial](generated/01_column_generation.md) explains

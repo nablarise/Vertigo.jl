@@ -33,7 +33,7 @@ function test_optimizer_reads_solution_through_jump()
         @testset "[optimizer] JuMP reads the solution, $name" begin
             model = _small_assignment_model(; sense)
             decomp = _decompose_small_assignment(model)
-            Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+            set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
             optimize!(model)
             @test termination_status(model) == MOI.OPTIMAL
             @test primal_status(model) == MOI.FEASIBLE_POINT
@@ -63,7 +63,7 @@ function test_optimizer_pure_master_variables()
             assign[_] => master()
             knapsack[k] => subproblem(k)
         end
-        Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
         optimize!(model)
         @test termination_status(model) == MOI.OPTIMAL
         @test objective_value(model) ≈ 12.0 atol = 1e-6
@@ -89,7 +89,7 @@ function test_optimizer_statuses()
     ]
         @testset "[optimizer] $name" begin
             model = _small_assignment_model(; capacity)
-            Vertigo.Optimizer(_decompose_small_assignment(model), HiGHS.Optimizer, config)
+            set_optimizer(model, Vertigo.Optimizer(_decompose_small_assignment(model), HiGHS.Optimizer, config))
             optimize!(model)
             @test termination_status(model) == status
             @test result_count(model) == 0
@@ -113,13 +113,13 @@ function test_optimizer_refuses_changed_model()
             model = _small_assignment_model()
             decomp = _decompose_small_assignment(model)
             change!(model)
-            Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+            set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
             @test_throws "changed after it was decomposed" optimize!(model)
         end
         @testset "[optimizer] changed after the optimizer: $name" begin
             model = _small_assignment_model()
             decomp = _decompose_small_assignment(model)
-            Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+            set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
             change!(model)
             @test_throws "changed after it was decomposed" optimize!(model)
         end
@@ -130,7 +130,7 @@ function test_optimizer_solves_once()
     @testset "[optimizer] second optimize! throws" begin
         model = _small_assignment_model()
         decomp = _decompose_small_assignment(model)
-        Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
         optimize!(model)
         @test_throws "already run" optimize!(model)
     end
@@ -138,7 +138,7 @@ function test_optimizer_solves_once()
         model = _small_assignment_model()
         for _ in 1:2
             decomp = _decompose_small_assignment(model)
-            Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+            set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
             optimize!(model)
             @test termination_status(model) == MOI.OPTIMAL
             @test objective_value(model) ≈ 4.0 atol = 1e-6
@@ -153,7 +153,6 @@ function test_optimizer_solves_once()
             decomp, HiGHS.Optimizer, BranchCutPriceConfig()
         )
         @test master_model(decomp) === master
-        @test solver_name(model) == "HiGHS"
         @test run_branch_and_price(workspace).incumbent.obj_value ≈ 4.0 atol = 1e-6
     end
 end
@@ -163,7 +162,7 @@ function test_optimizer_sub_optimizer()
         model = _small_assignment_model(; model = Model(HiGHS.Optimizer))
         decomp = _decompose_small_assignment(model)
         master = master_model(decomp)
-        Vertigo.Optimizer(decomp, nothing, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, nothing, BranchCutPriceConfig()))
         @test master_model(decomp) === master
         optimize!(model)
         @test objective_value(model) ≈ 4.0 atol = 1e-6
@@ -173,7 +172,7 @@ function test_optimizer_sub_optimizer()
         decomp = _decompose_small_assignment(model)
         MOI.set(master_model(decomp), MOI.TimeLimitSec(), 123.0)
         sub_optimizer = optimizer_with_attributes(HiGHS.Optimizer, "threads" => 1)
-        Vertigo.Optimizer(decomp, sub_optimizer, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, sub_optimizer, BranchCutPriceConfig()))
         models = [master_model(decomp); collect(values(sp_models(decomp)))]
         @test MOI.get(master_model(decomp), MOI.TimeLimitSec()) == 123.0
         @test all(m -> MOI.get(m, MOI.Silent()), models)
@@ -185,7 +184,7 @@ function test_optimizer_sub_optimizer()
         for id in subproblem_ids(decomp)
             set_pricer!(decomp, id, KnapsackPricer(decomp, id))
         end
-        Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
         @test all(p -> p isa KnapsackPricer, values(sp_models(decomp)))
         optimize!(model)
         @test objective_value(model) ≈ 4.0 atol = 1e-6
@@ -197,6 +196,27 @@ function test_optimizer_sub_optimizer()
         @test_throws ArgumentError Vertigo.Optimizer(
             decomp, HiGHS.Optimizer, BranchCutPriceConfig()
         )
+    end
+end
+
+function test_optimizer_set_optimizer()
+    @testset "[optimizer] the constructor leaves the model alone" begin
+        model = _small_assignment_model(; model = Model(HiGHS.Optimizer))
+        decomp = _decompose_small_assignment(model)
+        optimizer = Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        @test solver_name(model) == "HiGHS"
+        set_optimizer(model, optimizer)
+        @test solver_name(model) == "Vertigo"
+    end
+    @testset "[optimizer] set_optimizer refuses another model" begin
+        decomp = _decompose_small_assignment(_small_assignment_model())
+        optimizer = Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        @test_throws "another model" set_optimizer(_small_assignment_model(), optimizer)
+    end
+    @testset "[optimizer] set_optimizer refuses a decomposition built by hand" begin
+        decomp = _build_small_assignment_by_hand()
+        optimizer = Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        @test_throws "another model" set_optimizer(Model(), optimizer)
     end
 end
 
@@ -216,7 +236,7 @@ function test_optimizer_identical_copies()
             cover[_] => master()
             load[k] => subproblem(k)
         end
-        Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+        set_optimizer(model, Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig()))
         optimize!(model)
         @test termination_status(model) == MOI.OPTIMAL
         @test objective_value(model) ≈ 2.0 atol = 1e-6
@@ -280,6 +300,7 @@ function test_optimizer_e2e()
     test_optimizer_refuses_changed_model()
     test_optimizer_solves_once()
     test_optimizer_sub_optimizer()
+    test_optimizer_set_optimizer()
     test_optimizer_identical_copies()
     test_optimizer_decomposition_without_jump_model()
 end

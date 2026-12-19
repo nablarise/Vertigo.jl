@@ -82,7 +82,8 @@ decomposition, _ = @dantzig_wolfe model begin
     assign[_] => master()
     knapsack[k] => subproblem(k)
 end
-Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimizer = Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+set_optimizer(model, optimizer)
 optimize!(model)
 @assert termination_status(model) == MOI.OPTIMAL #hide
 @assert objective_value(model) ≈ 4689 #hide

@@ -70,7 +70,8 @@ decomposition, _ = @dantzig_wolfe model begin
 end
 
 # 3. Solve by branch-and-price: HiGHS solves the master and the subproblems
-Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimizer = Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+set_optimizer(model, optimizer)
 optimize!(model)
 
 termination_status(model)  # OPTIMAL

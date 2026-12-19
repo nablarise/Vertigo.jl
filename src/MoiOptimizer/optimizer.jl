@@ -6,9 +6,9 @@
     Optimizer(decomp, sub_optimizer, config::BranchCutPriceConfig)
 
 Return an optimizer that solves the decomposition `decomp` by
-branch-cut-and-price, and make it the optimizer of the JuMP model `decomp`
-comes from. `optimize!`, `value` and the other JuMP functions then work on that
-model.
+branch-cut-and-price. Give it to the JuMP model `decomp` comes from with
+`set_optimizer(original_model, optimizer)`: `optimize!`, `value` and the other
+JuMP functions then work on that model.
 
 Inputs:
 - `decomp`: a decomposition that no workspace uses yet; set its pricers before
@@ -17,9 +17,12 @@ Inputs:
   models already have
 - `config`: the settings of the search
 
-The optimizer the JuMP model had is replaced, with its results. The parameters
-set on `master_model(decomp)` and `sp_models(decomp)` are kept, except the raw
-parameters, which depend on the solver: pass them with `sub_optimizer`.
+`set_optimizer` throws an `ArgumentError` if the model is not the one `decomp`
+comes from.
+
+The parameters set on `master_model(decomp)` and `sp_models(decomp)` are kept,
+except the raw parameters, which depend on the solver: pass them with
+`sub_optimizer`.
 
 An optimizer solves once, and solves the model as it was when decomposed. To
 solve again, or after a change of the model, decompose again: `optimize!`
@@ -54,8 +57,9 @@ decomp, _ = @dantzig_wolfe original_model begin
     assign[_] => master()
     capacity[k] => subproblem(k)
 end
-Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
+optimizer = Vertigo.Optimizer(decomp, HiGHS.Optimizer, BranchCutPriceConfig())
 
+set_optimizer(original_model, optimizer)
 optimize!(original_model)
 (termination_status(original_model), objective_value(original_model), value(x[1, 2]))
 
@@ -83,12 +87,10 @@ function Optimizer(
     _check_has_no_workspace(decomp)
     _set_sub_optimizer!(decomp, sub_optimizer)
     workspace = BranchCutPriceWorkspace(decomp, config)
-    optimizer = Optimizer(
+    return Optimizer(
         decomp, workspace, nothing,
         Dict{X,Float64}(), Dict{MOI.VariableIndex,Float64}()
     )
-    _attach_to_original_model!(optimizer)
-    return optimizer
 end
 
 # ── Solvers of the master and the subproblems ────────────────────────────
@@ -129,15 +131,19 @@ function _original_model(decomp::DWReformulation{JuMP.VariableRef})
     return JuMP.owner_model(first(original_variables(decomp)))
 end
 
-_attach_to_original_model!(_optimizer) = nothing
+# With other keys than JuMP variables, there is none.
+_original_model(_decomp) = nothing
 
-function _attach_to_original_model!(optimizer::Optimizer{JuMP.VariableRef})
+# JuMP takes a function that builds an optimizer. This one is already built, for
+# a single model.
+function JuMP.set_optimizer(model::JuMP.Model, optimizer::Optimizer)
+    if _original_model(optimizer.decomposition) !== model
+        throw(ArgumentError(
+            "this optimizer solves the decomposition of another model"
+        ))
+    end
     # Without bridges: they would renumber variables and constraints.
-    JuMP.set_optimizer(
-        _original_model(optimizer.decomposition), () -> optimizer;
-        add_bridges = false
-    )
-    return nothing
+    return JuMP.set_optimizer(model, () -> optimizer; add_bridges = false)
 end
 
 # When the model is decomposed again, its optimizer is this one, which cannot

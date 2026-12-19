@@ -42,8 +42,8 @@ Each run gets its own decomposition.
     using Markdown; Markdown.MD(Markdown.Code("julia", read(joinpath(@__DIR__, "models", "gap_model.jl"), String))) # hide
     ```
 
-[`Vertigo.Optimizer`](@ref) takes the same configuration and solves the JuMP
-model itself.
+[`Vertigo.Optimizer`](@ref) takes the same configuration, and solves through
+the JuMP model.
 
 ## Column generation settings
 
