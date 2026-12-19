@@ -58,3 +58,37 @@ function get_dual_solution(model)
     end
     return result
 end
+
+# ────────────────────────────────────────────────────────────────────────────────────────
+# MODEL FINGERPRINT
+# ────────────────────────────────────────────────────────────────────────────────────────
+
+"""
+    _model_fingerprint(model) -> UInt
+
+Hash of the variables, constraints and objective of `model`, to tell whether it
+changed since it was decomposed. Names, start values and solver parameters do
+not count.
+"""
+function _model_fingerprint(model::MOI.ModelLike)
+    h = hash(MOI.get(model, MOI.ListOfVariableIndices()))
+    for (F, S) in MOI.get(model, MOI.ListOfConstraintTypesPresent())
+        h = _hash_constraints(model, F, S, h)
+    end
+    F = MOI.get(model, MOI.ObjectiveFunctionType())
+    h = _hash_function(MOI.get(model, MOI.ObjectiveFunction{F}()), h)
+    return hash(MOI.get(model, MOI.ObjectiveSense()), h)
+end
+
+function _hash_constraints(model, ::Type{F}, ::Type{S}, h) where {F,S}
+    for ci in MOI.get(model, MOI.ListOfConstraintIndices{F,S}())
+        func = MOI.get(model, MOI.ConstraintFunction(), ci)
+        set = MOI.get(model, MOI.ConstraintSet(), ci)
+        h = hash(set, _hash_function(func, hash(ci, h)))
+    end
+    return h
+end
+
+# The default hash of a mutable function is the one of its address.
+_hash_function(func::_SAF, h) = hash(func.terms, hash(func.constant, h))
+_hash_function(func, h) = hash(func, h)

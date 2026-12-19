@@ -55,8 +55,7 @@ capacity = [11, 14]
 machines, tasks = axes(cost)
 
 # 1. Write an ordinary JuMP model
-model = Model(HiGHS.Optimizer)
-set_silent(model)
+model = Model()
 @variable(model, x[k in machines, t in tasks], Bin)
 @constraint(model, assign[t in tasks], sum(x[k, t] for k in machines) == 1)
 @constraint(model, knapsack[k in machines],
@@ -70,19 +69,16 @@ decomposition, _ = @dantzig_wolfe model begin
     assign[_]   => master()
 end
 
-# 3. Solve by branch-and-price
-workspace = BranchCutPriceWorkspace(decomposition, BranchCutPriceConfig())
-result = run_branch_and_price(workspace)
+# 3. Solve by branch-and-price: HiGHS solves the master and the subproblems
+Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimize!(model)
 
-result.status               # OPTIMAL
-result.incumbent.obj_value  # 63.0
-result.best_dual_bound      # 63.0
+termination_status(model)  # OPTIMAL
+objective_value(model)     # 63.0
+value.(x)                  # the machine of each task
 ```
 
-If you only need the bound, replace step 3 with `run_col_gen(decomposition, ColGenConfig())`.
-
-> [!NOTE]
-> The result gives the value of the best solution, but there is no public function yet to map that solution back to the variables of your model.
+If you only need the bound, create the model with `Model(HiGHS.Optimizer)` and replace step 3 with `run_col_gen(decomposition, ColGenConfig())`.
 
 ## Going further
 

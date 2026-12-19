@@ -23,18 +23,25 @@ mutable struct DWReformulation{X,M<:AbstractVariableMapping{X}} <: AbstractDecom
     convexity_ub::Dict{PricingSubproblemId,TaggedCI}
     convexity_lb::Dict{PricingSubproblemId,TaggedCI}
     has_workspace::Bool
+    # Of the model the decomposition was made from, if it was made from one.
+    original_fingerprint::Union{Nothing,UInt}
 end
 
 # A workspace changes the master in place, and a second one would not know
 # what the first left there.
 function _claim_for_workspace!(d::DWReformulation)
+    _check_has_no_workspace(d)
+    d.has_workspace = true
+    return nothing
+end
+
+function _check_has_no_workspace(d::DWReformulation)
     if d.has_workspace
         throw(ArgumentError(
             "this decomposition already has a workspace; " *
             "build the decomposition again for each run"
         ))
     end
-    d.has_workspace = true
     return nothing
 end
 

@@ -35,6 +35,7 @@ source has one directory per part, under `src/`.
 | tree search (`TreeSearch`) | a generic search loop: strategies, nodes, an evaluator |
 | branching (`Branching`) | the choice of the variable to branch on |
 | branch-cut-and-price (`BranchCutPrice`) | the search space and node evaluator built from all of the above |
+| MOI optimizer (`MoiOptimizer`) | runs the search on a decomposition behind the interface of a JuMP solver |
 
 ### The decomposition
 
@@ -106,6 +107,16 @@ the master. The
 evaluator runs the [cut-and-column loop](../algorithms/cut_separation.md),
 then the [heuristics](../algorithms/primal_heuristics.md), and branches with
 the [branching strategy](../algorithms/branching.md).
+
+### The MOI optimizer
+
+`Vertigo.Optimizer` owns a branch-cut-and-price workspace and translates its
+result to your variables. JuMP hands it the original model at `optimize!`; it
+copies nothing, since the decomposition already holds the data.
+
+**Invariant:** the decomposition and the original model describe the same
+problem. `@dantzig_wolfe` records a fingerprint of the model, and `optimize!`
+throws if the model no longer matches it.
 
 ## Extension points
 

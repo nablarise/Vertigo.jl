@@ -45,23 +45,28 @@ end
 nothing # hide
 ```
 
-Solve it by branch-and-price. The search stops when the best integer
-solution matches the dual bound:
+Solve it by branch-and-price. [`Vertigo.Optimizer`](@ref) becomes the
+optimizer of `model`, and HiGHS solves the master and the subproblems. The
+search stops when the best integer solution matches the dual bound:
 
 ```@example quick
-workspace = BranchCutPriceWorkspace(decomposition, BranchCutPriceConfig())
-result = run_branch_and_price(workspace)
-@assert result.status == Vertigo.OPTIMAL # hide
-@assert result.incumbent.obj_value ≈ 63 # hide
-(result.status, result.incumbent.obj_value, result.best_dual_bound)
+Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimize!(model)
+@assert termination_status(model) == MOI.OPTIMAL # hide
+@assert objective_value(model) ≈ 63 # hide
+(termination_status(model), objective_value(model), objective_bound(model))
 ```
 
 The optimum costs 63, and the dual bound proves it.
 
-!!! note "Reading the solution"
-    The result gives the value of the best solution, not the value of each
-    variable `x[k, t]`: Vertigo has no public function yet that maps the
-    incumbent back to the variables of your model.
+The solution is read from the model, as with any solver. The tasks of each
+machine:
+
+```@example quick
+x = model[:x]
+@assert all(sum(value(x[k, t]) for k in axes(x, 1)) ≈ 1 for t in axes(x, 2)) # hide
+[[t for t in axes(x, 2) if value(x[k, t]) > 0.5] for k in axes(x, 1)]
+```
 
 Next: the [first tutorial](generated/01_column_generation.md) explains
 what happened, step by step.

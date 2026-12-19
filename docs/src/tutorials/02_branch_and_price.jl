@@ -77,6 +77,34 @@ nothing #hide
 
 (result.nodes_explored, result.root_lp_value)
 
+# ## Reading the assignment
+#
+# The result holds the optimal value, not the machine of each task. To read
+# it, solve through the JuMP model: [`Vertigo.Optimizer`](@ref) takes the
+# decomposition, the solver of the master and the subproblems, and the same
+# configuration, and becomes the optimizer of the model.
+
+model = VertigoDoc.gap_model(data)
+decomposition, _ = @dantzig_wolfe model begin
+    x[k, _] => subproblem(k)
+    assign[_] => master()
+    knapsack[k] => subproblem(k)
+end
+Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimize!(model)
+@assert termination_status(model) == MOI.OPTIMAL #hide
+@assert objective_value(model) ≈ 1360 #hide
+(termination_status(model), objective_value(model))
+
+# `value` then works as with any solver. The number of tasks of each machine:
+
+x = model[:x]
+@assert sum(value.(x)) ≈ 100 #hide
+[round(Int, sum(value.(x[k, :]))) for k in axes(x, 1)]
+
+# The model is solved as it was when decomposed: after a change, decompose it
+# again.
+#
 # ## Stopping early
 #
 # On a hard instance you may want an answer within limits. With a node limit,
@@ -97,9 +125,6 @@ early = run_branch_and_price(BranchCutPriceWorkspace(decompose(data), config))
 #
 # Column generation gave the bound 1360 with no integer solution;
 # branch-and-price found a solution of 1360 and proved it optimal.
-#
-# The result gives the optimal value, not the assignment itself: no public
-# function maps the incumbent back to `x` yet.
 #
 # Next, [identical machines](03_identical_machines.md): when several blocks
 # are copies of each other, there is no need to price them one by one.

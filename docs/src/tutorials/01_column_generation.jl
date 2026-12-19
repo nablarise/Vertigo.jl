@@ -140,5 +140,5 @@ result = run_column_generation(workspace)
 # [next tutorial](02_branch_and_price.md).
 #
 # One limit to know now. The result gives the value of the integer solution,
-# not which machine each task goes to: no public function maps it back to
-# `x` yet.
+# not which machine each task goes to. The next tutorial reads it from the
+# model, after a branch-and-price.

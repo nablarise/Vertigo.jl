@@ -82,10 +82,11 @@ decomposition, _ = @dantzig_wolfe model begin
     assign[_] => master()
     knapsack[k] => subproblem(k)
 end
-result = run_branch_and_price(BranchCutPriceWorkspace(decomposition, BranchCutPriceConfig()))
-@assert result.status == Vertigo.OPTIMAL #hide
-@assert result.incumbent.obj_value ≈ 4689 #hide
-(result.status, result.incumbent.obj_value)
+Vertigo.Optimizer(decomposition, HiGHS.Optimizer, BranchCutPriceConfig())
+optimize!(model)
+@assert termination_status(model) == MOI.OPTIMAL #hide
+@assert objective_value(model) ≈ 4689 #hide
+(termination_status(model), objective_value(model))
 
 # The search proves an optimum of 4689, outsourcing included. Why it works:
 # in the master LP, ``u_t`` is one more variable of the assignment row of
@@ -94,6 +95,10 @@ result = run_branch_and_price(BranchCutPriceWorkspace(decomposition, BranchCutPr
 # cap through their reduced costs. Branching treats ``u_t`` like any other
 # integer variable.
 #
+# The number of tasks outsourced:
+
+round(Int, sum(value.(model[:u])))
+
 # ## What changed
 #
 # A model that was infeasible with three machines becomes solvable, at a
@@ -102,8 +107,6 @@ result = run_branch_and_price(BranchCutPriceWorkspace(decomposition, BranchCutPr
 #
 # Limits: a pure master variable may appear only in master constraints. The
 # [subgradient warm start](@ref "Subgradient warm start") needs finite
-# bounds on all of them; binaries are fine. As for the other variables, the
-# result does not say which tasks were outsourced: no public function maps
-# the incumbent back to `u` yet.
+# bounds on all of them; binaries are fine.
 #
 # Next, [pricing with your own algorithm](05_custom_pricer.md).

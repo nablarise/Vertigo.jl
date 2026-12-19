@@ -295,5 +295,5 @@ All in [`ColGenConfig`](@ref); see [Options](@ref).
   artificial variables that Phase 1 then removes; the result is still
   correct, at the price of more iterations.
 - The result gives the value of the master's integer solution, not the
-  values of your variables: no public function maps a column solution back
-  to them.
+  values of your variables. To read them, solve by branch-and-price with
+  [`Vertigo.Optimizer`](@ref).

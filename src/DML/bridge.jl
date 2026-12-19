@@ -154,13 +154,11 @@ function dantzig_wolfe_decomposition(
         opt = _get_optimizer(model)
     end
 
-    if opt !== nothing
-        JuMP.set_optimizer(master_model, opt)
-        JuMP.set_silent(master_model)
-        for sp_model in values(sp_jump_models)
-            JuMP.set_optimizer(sp_model, opt)
-            JuMP.set_silent(sp_model)
+    for reform_model in (master_model, values(sp_jump_models)...)
+        if opt !== nothing
+            JuMP.set_optimizer(reform_model, opt)
         end
+        JuMP.set_silent(reform_model)
     end
 
     # Deterministic sp_id mapping
@@ -251,6 +249,7 @@ function dantzig_wolfe_decomposition(
         decomp, JuMP.backend(master_model),
         sp_backends, conv_ub_map, conv_lb_map
     )
+    decomp.original_fingerprint = _model_fingerprint(JuMP.backend(model))
 
     return (decomp, sp_id_map)
 end
