@@ -39,6 +39,9 @@ Macro for declarative Dantzig-Wolfe decomposition specification.
   its value is the column's coefficient in the convexity rows of `id`, and
   its cost replaces the implicit fixed cost. It must be binary or fixed to 1,
   and `0` must force an empty column, or the master LP may be unbounded.
+  The multiplicity of `id` counts only the columns where it is 1, so unless
+  `id` is an [`identical`](@ref) block, it must be fixed to 1; anything else
+  throws an `ArgumentError`.
 
 # Example
 ```julia

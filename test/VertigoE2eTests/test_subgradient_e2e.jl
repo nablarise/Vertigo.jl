@@ -40,23 +40,27 @@ function test_subgradient_reaches_master_lp_value()
     end
 end
 
-# Two machines of capacity 6, each with a setup variable of cost 2. A machine
-# holds at most two tasks, so any column covers at most two of the four tasks:
-# the master LP uses at least two columns, for a setup cost of 4. The cheapest
-# assignment costs 3 + 2 + 4 + 3 = 12, and tasks {1, 3} and {2, 4} reach it.
+# Two machines of capacity 6, each used at most once, with a setup variable of
+# cost 2. A machine holds at most two tasks, so any column covers at most two of
+# the four tasks: the master LP uses at least two columns, for a setup cost of
+# 4. The cheapest assignment costs 3 + 2 + 4 + 3 = 12, and tasks {1, 3} and
+# {2, 4} reach it.
 function test_subgradient_setup_variable()
-    cost = [3 5 4 6; 4 2 7 3]
-    weight = [2 3 2 3; 3 2 3 2]
+    machines = [identical(:machine_1, 1), identical(:machine_2, 1)]
+    cost = Dict(zip(machines, ([3, 5, 4, 6], [4, 2, 7, 3])))
+    weight = Dict(zip(machines, ([2, 3, 2, 3], [3, 2, 3, 2])))
     for smoothing_alpha in (0.0, 0.5)
         @testset "[subgradient] setup variables, smoothing $smoothing_alpha" begin
             model = Model(HiGHS.Optimizer)
             set_silent(model)
-            @variable(model, x[k in 1:2, t in 1:4], Bin)
-            @variable(model, u[k in 1:2], Bin)
-            @constraint(model, assign[t in 1:4], x[1, t] + x[2, t] == 1)
-            @constraint(model, knapsack[k in 1:2],
-                sum(weight[k, t] * x[k, t] for t in 1:4) <= 6 * u[k])
-            @objective(model, Min, sum(cost .* x) + 2 * sum(u))
+            @variable(model, x[k in machines, t in 1:4], Bin)
+            @variable(model, u[k in machines], Bin)
+            @constraint(model, assign[t in 1:4], sum(x[k, t] for k in machines) == 1)
+            @constraint(model, knapsack[k in machines],
+                sum(weight[k][t] * x[k, t] for t in 1:4) <= 6 * u[k])
+            @objective(model, Min,
+                sum(cost[k][t] * x[k, t] for k in machines, t in 1:4) +
+                2 * sum(u[k] for k in machines))
             decomp, _ = @dantzig_wolfe model begin
                 x[k, _] => subproblem(k)
                 u[k] => setup(k)

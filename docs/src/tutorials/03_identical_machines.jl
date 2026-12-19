@@ -142,14 +142,12 @@ rented.incumbent_dual_bound
 # fixed to 1), and its value 0 must force an empty solution, as the capacity
 # constraint does here; otherwise the master LP may be unbounded.
 #
-# !!! warning "Setup variables need identical blocks"
-#     On an ordinary subproblem — machines indexed `1:10` — `setup(k)`
-#     forces the setup variable to 1 in every column and gives a wrong
-#     bound: on this fleet, 5202, which charges the ten copies whatever the
-#     solution ([issue #180](https://github.com/nablarise/Vertigo.jl/issues/180)).
-#     Until it is fixed, declare each machine as a block of one copy,
-#     `[identical(Symbol(:machine, i), 1) for i in 1:10]`, which gives the
-#     right bound, 4269.25.
+# !!! note "Binary setup variables need identical blocks"
+#     An ordinary subproblem — machines indexed `1:10` — is used exactly
+#     once, so `setup(k)` throws an `ArgumentError` there unless the setup
+#     variable is fixed to 1. Declare each machine as a block of at most one
+#     copy, `[identical(Symbol(:machine, i), 1) for i in 1:10]`, which gives
+#     the same bound, 4269.25.
 #
 # ## What you have, and what is next
 #
