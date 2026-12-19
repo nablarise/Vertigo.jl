@@ -267,6 +267,7 @@ function build(b::DWReformulationBuilder{X}) where {X}
         Dict{PricingSubproblemId,Any}(),
         Dict{PricingSubproblemId,TaggedCI}(),
         Dict{PricingSubproblemId,TaggedCI}(),
-        false
+        false,
+        nothing
     )
 end

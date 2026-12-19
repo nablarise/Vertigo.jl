@@ -36,6 +36,11 @@ using .BranchCutPrice
 include("DML/DML.jl")
 using .DML
 
+# ── MOI optimizer ─────────────────────────────────────────────────────────────
+include("MoiOptimizer/MoiOptimizer.jl")
+# Not exported, like the optimizer of any solver: `Vertigo.Optimizer`.
+using .MoiOptimizer: Optimizer
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 # DML (Decomposition Modeling Language)

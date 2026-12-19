@@ -166,6 +166,12 @@ view("tree", dot_tree(tree_file); root = "../..", height = 460) # hide
     using Markdown; Markdown.MD(Markdown.Code("julia", read(joinpath(@__DIR__, "..", "models", "gap_model.jl"), String))) # hide
     ```
 
+## Solving through JuMP
+
+```@docs
+Optimizer
+```
+
 ## The search log
 
 `log_level = 1` prints one line per node: its number, depth, status, the
@@ -189,8 +195,8 @@ All in [`BranchCutPriceConfig`](@ref); see [Options](@ref).
 
 ## Limits
 
-- The incumbent gives its value, not the values of your variables: no public
-  function maps it back to them yet.
+- `run_branch_and_price` returns the value of the incumbent, not the values of
+  your variables. To read them, solve with [`Vertigo.Optimizer`](@ref).
 - The node count, and the tree, change between runs of the same model: the
   order in which equal-looking columns and variables are met is not fixed.
 - Build a new decomposition and a new workspace for each run.

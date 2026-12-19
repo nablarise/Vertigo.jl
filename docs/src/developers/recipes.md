@@ -92,6 +92,10 @@ by_hand = run_col_gen(decomposition, ColGenConfig(silent = true))
 by_hand.incumbent_dual_bound
 ```
 
+To get an integer solution, give the decomposition to
+[`Vertigo.Optimizer`](@ref) instead of `run_col_gen`, and read the value of a
+variable with its key: `MOI.get(optimizer, MOI.VariablePrimal(), (k, t))`.
+
 The same model through `@dantzig_wolfe` gives the same bound:
 
 ```@example recipes

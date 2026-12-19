@@ -159,7 +159,9 @@ rented.incumbent_dual_bound
 #
 # Limits: branching is done on the representative's variables, and when the
 # columns of identical copies mix, the search can end with status
-# `BRANCHING_INCOMPLETE` (see [Branching](@ref)). Writing an initial
+# `BRANCHING_INCOMPLETE` (see [Branching](@ref)). With
+# [`Vertigo.Optimizer`](@ref), `value` throws on the variables of a block of
+# several copies, which have one value per copy. Writing an initial
 # solution for identical copies takes one dictionary per copy (see
 # [Starting from known solutions](07_external_solutions.md)).
 #
